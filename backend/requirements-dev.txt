@@ -1,0 +1,4 @@
+# Test-only dependencies for the platform backend (backend/tests).
+-r requirements.txt
+pytest-asyncio>=0.23,<0.25
+aiosqlite>=0.19

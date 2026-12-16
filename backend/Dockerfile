@@ -1,24 +1,30 @@
-# Use official Python runtime as a parent image
+# Platform backend (FastAPI + Genesis Engine).
+# Build from the repository root so the engine package is included:
+#   docker build -f backend/Dockerfile -t genesisweb-backend .
 FROM python:3.11-slim
 
-# Set working directory
-WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
-# Install system dependencies (needed for compiling some python packages like asyncpg)
-RUN apt-get update && apt-get install -y \
+# gcc and libpq for asyncpg; Node.js so build verification can check generated frontends
+RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     libpq-dev \
+    nodejs \
+    npm \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy requirements file and install dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+WORKDIR /app
 
-# Copy the rest of the application
-COPY . .
+COPY backend/requirements.txt backend/requirements.txt
+RUN pip install --no-cache-dir -r backend/requirements.txt
 
-# Expose port
+# The API imports genesis_engine from the repository root, so keep the same layout
+COPY genesis_engine/ genesis_engine/
+COPY backend/ backend/
+RUN mkdir -p workspace
+
+WORKDIR /app/backend
 EXPOSE 8000
 
-# Command to run the application
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

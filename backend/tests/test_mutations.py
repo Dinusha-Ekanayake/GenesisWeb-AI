@@ -1,85 +1,71 @@
-import pytest
-from genesis_engine.core.exceptions import CompilerTamperError, RuleEngineViolation
-from genesis_engine.models.spec import ProjectSpecification
-from genesis_engine.core.orchestrator import ExecutionOrchestrator
+"""Mutation tests: feed the engine broken or tampered input and check it refuses it."""
 import os
 
-WORKSPACE_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../workspace"))
+import pytest
+from pydantic import ValidationError
+
+from genesis_engine.core.orchestrator import ExecutionOrchestrator
+from genesis_engine.models.spec import ProjectSpecification
+from genesis_engine.utils.hash_utils import compute_deterministic_workspace_hash
+
+
+BASE_SPEC = {
+    "project_id": "mutation_test_project",
+    "name": "Mutation Test",
+    "description": "A project for mutation testing",
+    "pages": ["Home", "Users"],
+    "components": ["UserTable"],
+}
+
 
 @pytest.fixture
-def orchestrator():
-    return ExecutionOrchestrator(WORKSPACE_ROOT)
+def orchestrator(tmp_path, monkeypatch):
+    # Generated-app verification runs pytest/npm on the output; it is not under test here.
+    monkeypatch.setenv("GENESIS_VERIFY_BUILD", "0")
+    return ExecutionOrchestrator(str(tmp_path))
 
-@pytest.fixture
-def base_spec():
-    return {
-        "project_id": "mutation_test_project",
-        "title": "Mutation Test",
-        "description": "A project for mutation testing",
-        "architecture": {
-            "frontend": "react",
-            "backend": "fastapi",
-            "database": "postgres"
-        },
-        "features": ["auth"],
-        "api_schema": {
-            "endpoints": [
-                {"path": "/users", "method": "GET", "response": "UserList"}
-            ]
-        },
-        "data_models": {
-            "User": {
-                "fields": {"id": "uuid", "name": "string"}
-            }
-        }
-    }
 
-def test_mutation_missing_project_id(orchestrator, base_spec):
-    mutated_spec = base_spec.copy()
-    del mutated_spec["project_id"]
-    
-    with pytest.raises(Exception):
-        spec = ProjectSpecification(**mutated_spec)
+def test_mutation_missing_project_id():
+    spec = dict(BASE_SPEC)
+    del spec["project_id"]
+    with pytest.raises(ValidationError):
+        ProjectSpecification(**spec)
+
+
+def test_mutation_missing_name():
+    spec = dict(BASE_SPEC)
+    del spec["name"]
+    with pytest.raises(ValidationError):
+        ProjectSpecification(**spec)
+
+
+def test_mutation_duplicate_pages_rejected(orchestrator):
+    spec = ProjectSpecification(**{**BASE_SPEC, "pages": ["Home", "Home"]})
+    with pytest.raises(Exception, match="Duplicate"):
         orchestrator.validate_spec(spec)
 
-def test_mutation_invalid_architecture(orchestrator, base_spec):
-    mutated_spec = base_spec.copy()
-    mutated_spec["architecture"]["frontend"] = "unknown_framework"
-    
-    with pytest.raises(Exception):
-        spec = ProjectSpecification(**mutated_spec)
-        orchestrator.validate_spec(spec)
 
-def test_mutation_circular_dependency_simulation():
-    """
-    If the Rule Engine has graph validation, we simulate a cyclic dependency.
-    """
-    from genesis_engine.planning.rule_engine import RuleEngine
-    engine = RuleEngine()
-    
-    # Create a cyclic graph
-    graph = {
-        "nodes": ["A", "B", "C"],
-        "edges": [("A", "B"), ("B", "C"), ("C", "A")]
-    }
-    
-    # We assume rule engine has a method or fails gracefully
-    try:
-        engine.validate_dependency_graph(graph)
-        pytest.fail("Rule engine failed to catch circular dependency mutation")
-    except Exception as e:
-        assert True # Successfully caught the mutation
-        
-def test_mutation_tampered_planning_report(orchestrator, base_spec):
-    """
-    Tamper with a planning report and ensure it gets rejected during build execution.
-    """
-    report = {
-        "project_id": "tampered_project",
-        "graph_integrity_score": 100, # Spoofed score
-        "phases": [],
-        "tampered_flag": True
-    }
-    
-    with pytest.raises(Exception):
-        orchestrator.build_orchestrator.execute_build("tampered_project", report)
+def test_valid_spec_passes_validation(orchestrator):
+    report = orchestrator.validate_spec(ProjectSpecification(**BASE_SPEC))
+    assert report.graph_integrity_score > 0
+
+
+def test_mutation_tampered_workspace_rejected(orchestrator, tmp_path):
+    """Editing a generated file after hashing must stop packaging."""
+    spec = ProjectSpecification(**BASE_SPEC)
+    orchestrator.run_full_pipeline(spec)
+
+    project_dir = tmp_path / spec.project_id
+    report = {"project_id": spec.project_id,
+              "workspace_hash": compute_deterministic_workspace_hash(project_dir)}
+
+    target = next(p for p in (project_dir / "backend").rglob("*.py"))
+    target.write_text(target.read_text(encoding="utf-8") + "\n# tampered\n", encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="CompilerTamperError"):
+        orchestrator.build_orchestrator.execute_build(spec.project_id, report)
+
+
+def test_mutation_missing_workspace_rejected(orchestrator):
+    with pytest.raises(FileNotFoundError):
+        orchestrator.build_orchestrator.execute_build("never_generated", {})

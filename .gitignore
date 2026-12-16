@@ -28,8 +28,8 @@ develop-eggs/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -116,7 +116,7 @@ dist/
 
 # Gatsby
 .cache/
-public/
+/public/
 
 # Vite
 dist/
@@ -192,7 +192,6 @@ out/
 # Ignore local docker overrides, keep the main compose file
 docker-compose.override.yml
 docker-compose.local.yml
-.dockerignore
 
 # =============================================================================
 # DATABASES & DATA FILES
@@ -212,11 +211,11 @@ local_data/
 # =============================================================================
 
 # Root-level scratch/test scripts (not part of the application)
-test_import.py
-test_phase*.py
-run_e2e_*.py
-run_langgraph_*.py
-install_deps_temp.py
+/test_import.py
+/test_phase*.py
+/run_e2e_*.py
+/run_langgraph_*.py
+/install_deps_temp.py
 
 tmp/
 temp/

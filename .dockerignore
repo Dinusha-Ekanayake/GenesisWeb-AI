@@ -1,0 +1,14 @@
+# Keep the backend image small: the build context is the repository root.
+.git
+**/node_modules
+**/.next
+**/__pycache__
+**/.pytest_cache
+**/*.pyc
+workspace
+dist
+docs
+frontend
+scripts
+.env
+**/.env

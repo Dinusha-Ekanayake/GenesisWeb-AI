@@ -1,10 +1,18 @@
+import os
+
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 from sqlalchemy.orm import declarative_base
 
-# In production, use pydantic-settings to load from env variables.
-SQLALCHEMY_DATABASE_URL = "postgresql+asyncpg://postgres:postgres@localhost:5432/genesisweb"
+# Set SQLALCHEMY_DATABASE_URL (or DATABASE_URL) to point at another database.
+# docker-compose.yml sets it to the bundled Postgres service.
+SQLALCHEMY_DATABASE_URL = (
+    os.getenv("SQLALCHEMY_DATABASE_URL")
+    or os.getenv("DATABASE_URL")
+    or "postgresql+asyncpg://postgres:postgres@localhost:5432/genesisweb"
+)
 
-engine = create_async_engine(SQLALCHEMY_DATABASE_URL, echo=True)
+# SQL statement logging is off unless SQL_ECHO=1.
+engine = create_async_engine(SQLALCHEMY_DATABASE_URL, echo=os.getenv("SQL_ECHO") == "1")
 AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 Base = declarative_base()

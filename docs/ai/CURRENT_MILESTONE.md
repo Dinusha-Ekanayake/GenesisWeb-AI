@@ -1,6 +1,6 @@
 # Current Milestone
 
-Status: complete — Milestone 38 (Dashboard Plan Review Flow).
+Status: complete — Milestone 40 (Repository Hygiene and Release Readiness).
 
 ## Completed Milestones
 
@@ -52,48 +52,57 @@ Status: complete — Milestone 38 (Dashboard Plan Review Flow).
 - M36: Generated Backend Test Suite
 - M37: Build Verification and Repair Loop
 - M38: Dashboard Plan Review Flow
+- M39: Generated App Benchmark v2
+- M40: Repository Hygiene and Release Readiness
 
 ## Current Validation Baseline
 
-Engine (from repo root, Python 3.11 venv with `backend/requirements.txt`):
+Engine (from repo root, Python 3.11 venv with `backend/requirements-dev.txt`):
 
 ```bash
 python -m pytest -q genesis_engine/tests        # 27 tests
+(cd backend && python -m pytest -q)             # 15 platform backend tests
 python scripts/validate_m35.py                  # needs backend on :8000
 python scripts/validate_m36.py
 python scripts/validate_m37.py
 python scripts/validate_m38.py                  # also runs the plan review vitest suite
+python scripts/benchmark_genesis.py --frontend-build   # M39 benchmark, 4 specs
 ```
 
-Platform frontend (from `frontend/`): `npm run lint`, `npm run build`, `npm test`. The platform frontend's `src/lib` and `src/app/dashboard/lib` folders were never committed (an old `lib/` ignore rule), so 20 of 24 test files fail on a fresh clone until they are added. `tests/plan-review.test.tsx` (M38) does not depend on them and passes.
+Platform frontend (from `frontend/`): `npm run lint`, `npm run build`, `npm test`. The `src/lib` and `src/app/dashboard/lib` folders were never committed because of an old `lib/` ignore rule. M40 fixed the rule (`/lib/`), but the folders still have to be added from a machine that has them. Until then 20 of 24 test files fail and `npm run build` cannot resolve `@/lib`. `tests/plan-review.test.tsx` passes without them.
 
-Expected baseline (M38): engine tests 27 pass; validate_m26 to validate_m38 PASS; approve_plan_genesis and smoke_test_genesis --generate PASS. Every generation now reports `build_status` SUCCESS, FAILED or UNVERIFIED from its build checks.
+Expected baseline (M40): engine tests 27 pass; backend tests 15 pass; validate_m26 to validate_m38 PASS; approve_plan_genesis, smoke_test_genesis --generate and benchmark_genesis --frontend-build PASS.
+
+CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to main: engine tests, backend tests, validate_m37 against a live backend, frontend lint and the plan review tests. The full vitest suite and `npm run build` run only once `frontend/src/lib` is in the repository. CI never calls a paid model.
 
 Build verification settings:
 - `GENESIS_VERIFY_BUILD=0` turns the checks off (manifest says UNVERIFIED)
 - `GENESIS_VERIFY_FRONTEND=1` adds `npm install && npm run build` of the generated frontend
 - `GENESIS_REPAIR_WITH_LLM=1` together with `OPENAI_API_KEY` enables the LLM repair agent (off by default, costs API credit)
 
-Engine files changed in M37:
-- `genesis_engine/verification/` (new): `models.py`, `build_verifier.py`, `repair.py`
-- `genesis_engine/core/orchestrator.py`: verify and repair before hashing; `artifacts/build_verification.json`
-- `genesis_engine/models/outputs.py`: `PlanningReport.build_verification`
-- `genesis_engine/deployment/packager.py`: `build_status` from the checks; docs generator in `plugin_versions`
-- `backend/app/api/genesis_controller.py`: `GET /api/v1/genesis/projects/{id}/verification`
-- `backend/requirements.txt`: pytest and httpx<0.28
-- `genesis_engine/tests/test_verification.py`, `scripts/validate_m37.py` (new)
+Files changed in M39:
+- `scripts/benchmark_genesis.py`: spec D (CRM with entity definitions), per-app timings and size, verification checks, `--frontend-build`, `--json-out`
+- `docs/GeneratedAppBenchmark.md`, `docs/benchmarks/generated_app_benchmark_v2.json` (new); `docs/BenchmarkReport.md` links to them
 
-Files changed in M38:
-- `frontend/src/app/(app)/compiler/prompt/page.tsx` (new): "Start from a prompt" page
-- `frontend/src/components/compiler/plan-review/` (new): `PromptPlanner.tsx`, `ListEditor.tsx`, `VerificationSummary.tsx`, `planApi.ts`, `planEdits.ts`, `types.ts`
-- `frontend/src/components/compiler/CompilerWorkspace.tsx`: link to the prompt page
-- `frontend/src/components/run/RunArtifacts.tsx`: status banner shows FAILED and UNVERIFIED builds honestly
-- `backend/app/api/genesis_controller.py`: approve-and-generate merges repeated pages, entities and components; planner validation errors return 422
-- `frontend/tests/plan-review.test.tsx`, `scripts/validate_m38.py` (new)
+Files changed in M40:
+- Root `README.md`, `.env.example`, `.dockerignore`, `.github/workflows/ci.yml` (new)
+- `.gitignore`: `lib/`, `lib64/` and `public/` anchored to the root; scratch-script rules anchored; `.dockerignore` no longer ignored
+- Removed root scratch scripts (`install_deps_temp.py`, `run_e2e_compiler.py`, `run_langgraph_e2e.py`, `test_import.py`, `test_phase7_e2e.py`, `test_phase9.py`, `test_phase10.py`); they remain in git history
+- `backend/Dockerfile` builds from the repo root so the image contains `genesis_engine/`; `docker-compose.yml` updated to match, with a workspace volume
+- `frontend/Dockerfile` uses `npm ci` and takes `NEXT_PUBLIC_API_URL` as a build argument; `next.config.mjs` sets `output: "standalone"`; `frontend/public/` added
+- `backend/app/db/session.py` reads `SQLALCHEMY_DATABASE_URL` / `DATABASE_URL`, SQL logging only with `SQL_ECHO=1`; `backend/main.py` reads `ALLOWED_ORIGINS`
+- `backend/requirements-dev.txt` (new); `backend/tests/conftest.py` disposes the test engine; `test_mutations.py` rewritten against the real engine API; `test_phase11_2.py` updated
 
 ## Stopping Point
 
-Stop here until the user explicitly approves the next milestone.
+M35 to M40 finish the planned scope: a prompt becomes a reviewed plan, the plan becomes a runnable full-stack app with its own tests, and every build is verified before it is packaged.
+
+Possible next milestones, each to be agreed with the owner first:
+- Commit the missing `frontend/src/lib` folders and turn on the full frontend CI.
+- Sign-in for generated apps.
+- Relations between generated entities.
+- Placing generated components on their pages.
+- Model-based code fill (needs a paid API key).
 
 ## Prior Milestone Engine Changes (M31)
 

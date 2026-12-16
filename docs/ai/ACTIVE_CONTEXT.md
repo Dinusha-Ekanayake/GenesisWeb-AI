@@ -1608,3 +1608,15 @@ The dashboard now has a prompt-first path at `/compiler/prompt`, linked from the
 - The page's API client lives in `plan-review/planApi.ts` and follows the dashboard conventions (`NEXT_PUBLIC_API_URL`, `genesis_token`, `{ success, data }` envelope, 401 clears the token and goes to /login). It does not import from `src/lib`, which is missing from the repository.
 - Found while validating: an edited plan that repeats a page (for example one the planner already proposed) crashed generation with a 500 "Duplicate routes detected". approve-and-generate now merges repeats, and any planner validation error returns 422 with the reason.
 - The run page's status banner no longer says "Deployment Bundle Ready" for FAILED or UNVERIFIED builds.
+
+## M39 — Generated App Benchmark v2 (2026-12-16)
+
+The M18 benchmark was rerun against the current engine with a fourth spec (a CRM with three entities and explicit fields). All four generated apps pass their build checks, their generated test suites and a real `npm run build`, and report `build_status` SUCCESS. Rubric score went from 8/35 (M18) to 18/35 for the simple specs and 23/35 for the entity spec. Full results are in `docs/GeneratedAppBenchmark.md`.
+
+## M40 — Repository Hygiene and Release Readiness (2026-12-16)
+
+- Root README, `.env.example` and GitHub Actions CI added.
+- Root scratch scripts removed; the old `.gitignore` rules that hid `frontend/src/lib`, `frontend/public` and `.dockerignore` fixed.
+- Platform backend tests repaired: the mutation tests imported a module that no longer exists and the test run hung on exit because the in-memory SQLite engine was never closed. 15 tests now pass.
+- Platform Docker setup fixed: the backend image now includes the engine, the database URL comes from the environment, and the dashboard image builds in standalone mode.
+- Still open: commit `frontend/src/lib` and `frontend/src/app/dashboard/lib` from the machine that has them.

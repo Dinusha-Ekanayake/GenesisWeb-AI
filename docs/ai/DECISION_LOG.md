@@ -1,5 +1,17 @@
 # Decision Log
 
+## 2026-12-16 (M39, M40)
+
+Decision: M39 Generated App Benchmark v2 and M40 Repository Hygiene.
+
+1. **Benchmark the real output, end to end.** Each benchmark app is generated through the API, verified, and built with npm on a scratch copy, so the scores reflect what a user downloads.
+2. **Remove scratch scripts rather than move them.** They hardcoded a Windows path and duplicated what `scripts/validate_m*.py` already check. Git history keeps them.
+3. **Anchor broad ignore rules.** `lib/`, `public/` and the scratch-script patterns now match only at the repository root, so nested source folders are never hidden again.
+4. **CI stays free of paid calls and of missing files.** The model key is blank in CI, and the steps that need `frontend/src/lib` run only once it exists, so CI is green on the code that is in the repository.
+5. **Backend image built from the repo root.** The API imports `genesis_engine` from the parent folder, so the image keeps the same layout instead of patching imports.
+
+---
+
 ## 2026-12-16 (M38)
 
 Decision: M38 Dashboard Plan Review Flow.

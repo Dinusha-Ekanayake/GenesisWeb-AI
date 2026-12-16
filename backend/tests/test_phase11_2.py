@@ -33,14 +33,16 @@ def test_hidden_file_protection(tmp_path):
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     
-    # Allowed
-    allowed_dotfile = workspace / ".env"
-    allowed_dotfile.touch()
-    assert PathValidator.resolve_and_validate_path(workspace, ".env").name == ".env"
+    # Secrets files are never served, even though they are expected dotfiles
+    env_file = workspace / ".env"
+    env_file.touch()
+    with pytest.raises(WorkspaceSecurityError, match="forbidden"):
+        PathValidator.resolve_and_validate_path(workspace, ".env")
 
     # Forbidden
     forbidden = workspace / ".git"
     forbidden.mkdir()
+    (forbidden / "config").touch()
     with pytest.raises(WorkspaceSecurityError, match="forbidden"):
         PathValidator.resolve_and_validate_path(workspace, ".git/config")
         
@@ -63,12 +65,8 @@ def test_oversized_preview_rejection(tmp_path, monkeypatch):
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     big_file = workspace / "big.txt"
-    big_file.touch()
-    
-    # Mock size check
-    class MockStat:
-        st_size = 5 * 1024 * 1024 # 5 MB
-    monkeypatch.setattr(Path, "stat", lambda self: MockStat())
+    # Just over the 2 MB preview limit
+    big_file.write_bytes(b"a" * (int(PathValidator.MAX_PREVIEW_SIZE_MB * 1024 * 1024) + 1024))
     
     with pytest.raises(WorkspaceSecurityError, match="too large"):
         PathValidator.resolve_and_validate_path(workspace, "big.txt", is_preview=True)
