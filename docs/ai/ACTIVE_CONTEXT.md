@@ -1587,3 +1587,13 @@ Milestone 36 is complete for the Generated Backend Test Suite:
 - Entity apps get a health test plus, per entity, a create/list/get/update/delete round trip, 404 checks and a 422 check when required fields exist. No-entity apps get a health test and a smoke call per planned endpoint.
 
 **Validation (all PASS):** `genesis_engine/tests` (9), `validate_m35.py` (incl. live CORS preflight and npm build), `validate_m36.py` (generated suites: 19 and 5 tests), and regressions `validate_m26`..`validate_m34`, `approve_plan_genesis.py`, `smoke_test_genesis.py --generate`.
+
+## M37 — Build Verification and Repair Loop (2026-12-16)
+
+Every generation is now built and tested before it is packaged.
+
+- `BuildVerifier` copies the generated project to a temp folder (skipping artifacts, caches and databases) and runs four checks: `backend_compile` (py_compile), `backend_tests` (the generated pytest suite; SKIPPED when fastapi, sqlalchemy, pydantic, pytest or httpx are missing), `frontend_syntax` (TsxValidator on every .tsx file) and `frontend_build` (npm install and build, only with `GENESIS_VERIFY_FRONTEND=1`).
+- Overall status: FAILED if any check failed, PASSED if at least one passed, SKIPPED otherwise. The manifest maps this to `build_status` SUCCESS, FAILED or UNVERIFIED; the Packager no longer hardcodes SUCCESS.
+- `RepairLoop` gives failing checks and the blamed files to a repair agent, applies whole-file edits and re-verifies, up to 2 attempts. Only existing files under backend/ or frontend/ with code suffixes may change; generated tests, `pytest.ini` and `requirements-dev.txt` are protected. If the build still fails, every change is rolled back.
+- The only real agent is `OpenAIRepairAgent`, built only when `GENESIS_REPAIR_WITH_LLM=1` and `OPENAI_API_KEY` are both set. Tests and validation use scripted agents and make no API calls.
+- Verification runs before the workspace hash is taken, because a repair can rewrite files. The result is stored in `planning_report.json` (`build_verification`), in `artifacts/build_verification.json`, and served by `GET /api/v1/genesis/projects/{id}/verification`.

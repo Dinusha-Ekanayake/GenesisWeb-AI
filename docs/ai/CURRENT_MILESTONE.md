@@ -1,6 +1,6 @@
 # Current Milestone
 
-Status: complete — Milestone 36 (Generated Backend Test Suite).
+Status: complete — Milestone 37 (Build Verification and Repair Loop).
 
 ## Completed Milestones
 
@@ -50,32 +50,36 @@ Status: complete — Milestone 36 (Generated Backend Test Suite).
 - M34: Generated App UI Styling Foundation
 - M35: Runnable Generated App Shell
 - M36: Generated Backend Test Suite
+- M37: Build Verification and Repair Loop
 
 ## Current Validation Baseline
 
 Engine (from repo root, Python 3.11 venv with `backend/requirements.txt`):
 
 ```bash
-python -m pytest -q genesis_engine/tests        # 9 tests
+python -m pytest -q genesis_engine/tests        # 27 tests
 python scripts/validate_m35.py                  # needs backend on :8000
 python scripts/validate_m36.py
+python scripts/validate_m37.py
 ```
 
-Platform frontend (from `frontend/`): `npm run lint`, `npm run build`, `npm test`. The platform frontend was not touched in M35/M36.
+Platform frontend (from `frontend/`): `npm run lint`, `npm run build`, `npm test`. The platform frontend was not touched in M35 to M37.
 
-Expected baseline (M36): engine tests 9 pass; validate_m26 to validate_m36 PASS; approve_plan_genesis and smoke_test_genesis --generate PASS.
+Expected baseline (M37): engine tests 27 pass; validate_m26 to validate_m37 PASS; approve_plan_genesis and smoke_test_genesis --generate PASS. Every generation now reports `build_status` SUCCESS, FAILED or UNVERIFIED from its build checks.
 
-Engine files changed in M35/M36:
-- `genesis_engine/plugins/implementations/app_meta.py` (new): app name, description and navigation sections from spec + graphs
-- `genesis_engine/plugins/implementations/nextjs_generators/layout_generator.py` (new): layout.tsx with header navigation, home page with section cards
-- `genesis_engine/plugins/implementations/fastapi_generators/cors.py` (new), `tests_generator.py` (new)
-- `genesis_engine/plugins/implementations/project_docs_plugin.py` (new): generated README.md
-- `nextjs_generators/config_generator.py`, `static_page_generator.py`, `component_generator.py`, `nextjs_plugin.py`
-- `fastapi_generators/database_generator.py`, `main_generator.py`, `minimal_backend_generator.py`, `config_generator.py`, `fastapi_plugin.py`
-- `genesis_engine/deployment/templates/*` (Dockerfiles and compose)
-- `genesis_engine/rules/base.py` (RuleContext.spec), `core/orchestrator.py`, `pipeline/planners/generation_builder.py`, `utils/workspace_adapter.py` (UTF-8 writes)
-- `genesis_engine/tests/test_generated_app.py` (new)
-- `scripts/_validation_common.py`, `scripts/validate_m35.py`, `scripts/validate_m36.py` (new)
+Build verification settings:
+- `GENESIS_VERIFY_BUILD=0` turns the checks off (manifest says UNVERIFIED)
+- `GENESIS_VERIFY_FRONTEND=1` adds `npm install && npm run build` of the generated frontend
+- `GENESIS_REPAIR_WITH_LLM=1` together with `OPENAI_API_KEY` enables the LLM repair agent (off by default, costs API credit)
+
+Engine files changed in M37:
+- `genesis_engine/verification/` (new): `models.py`, `build_verifier.py`, `repair.py`
+- `genesis_engine/core/orchestrator.py`: verify and repair before hashing; `artifacts/build_verification.json`
+- `genesis_engine/models/outputs.py`: `PlanningReport.build_verification`
+- `genesis_engine/deployment/packager.py`: `build_status` from the checks; docs generator in `plugin_versions`
+- `backend/app/api/genesis_controller.py`: `GET /api/v1/genesis/projects/{id}/verification`
+- `backend/requirements.txt`: pytest and httpx<0.28
+- `genesis_engine/tests/test_verification.py`, `scripts/validate_m37.py` (new)
 
 ## Stopping Point
 

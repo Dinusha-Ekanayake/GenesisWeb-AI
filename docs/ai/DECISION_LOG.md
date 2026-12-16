@@ -1,5 +1,18 @@
 # Decision Log
 
+## 2026-12-16 (M37)
+
+Decision: M37 Build Verification and Repair Loop.
+
+1. **Verify on a scratch copy.** Running pytest or npm in the workspace leaves `__pycache__`, `.pytest_cache`, SQLite files and `node_modules` behind, which would change the workspace hash and the deployment bundle. Copying first keeps generation output byte-for-byte what the generators wrote.
+2. **Verify before hashing.** A repair may rewrite generated files, so the tamper hash is taken after verification and repair, never before.
+3. **Honest build status.** `build_status` was always SUCCESS. It now reflects the checks, and UNVERIFIED is used when they were turned off rather than claiming success.
+4. **Missing tools skip, they don't fail.** A machine without the backend packages or npm reports SKIPPED for that check, so the compiler still works everywhere while the result says what was not checked.
+5. **Repair is opt-in and fenced.** The LLM agent needs an explicit flag on top of the API key, so a key set for planning is never spent on repairs by surprise. The agent cannot touch tests, create files or leave the project folder, and a failed repair is rolled back so the output stays deterministic.
+6. **npm build is opt-in.** It takes minutes and needs network access, so it runs only with `GENESIS_VERIFY_FRONTEND=1` (validate_m35 still builds the frontend explicitly).
+
+---
+
 ## 2026-12-16 (M35, M36)
 
 Decision: M35 Runnable Generated App Shell and M36 Generated Backend Test Suite.
