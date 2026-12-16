@@ -4,6 +4,7 @@ from ..core.generation_engine import GenerationEngine
 from ..deployment.build_orchestrator import BuildOrchestrator
 from ..telemetry.execution_trace import TelemetryLogger
 from ..models.spec import ProjectSpecification
+from ..verification import BuildVerifier, RepairLoop, build_repair_agent_from_env, verification_enabled
 
 class ExecutionOrchestrator:
     """
@@ -11,8 +12,12 @@ class ExecutionOrchestrator:
     Enforces strict execution ordering and prevents concurrent pipeline execution for the same project.
     """
     
-    def __init__(self, workspace_root: str):
+    def __init__(self, workspace_root: str, build_verifier=None, repair_agent=None, max_repair_attempts: int = 2):
         self.workspace_root = workspace_root
+        self.build_verifier = build_verifier or BuildVerifier()
+        # The LLM repair agent is opt-in (GENESIS_REPAIR_WITH_LLM=1 plus OPENAI_API_KEY).
+        self.repair_agent = repair_agent if repair_agent is not None else build_repair_agent_from_env()
+        self.max_repair_attempts = max_repair_attempts
         self.planning_engine = PlanningEngine(workspace_root)
         self.generation_engine = GenerationEngine(workspace_root)
         self.build_orchestrator = BuildOrchestrator(workspace_root)
@@ -86,15 +91,32 @@ class ExecutionOrchestrator:
             # Execute generation
             self.generation_engine.execute(generation_plan, rule_context, project_id)
             
+            # 2.4 Build verification (and optional repair) on a scratch copy.
+            # Runs before hashing because a repair may rewrite generated files.
+            project_dir = Path(self.workspace_root) / project_id
+            verification = None
+            if verification_enabled():
+                self.telemetry.log_execution_trace(project_id, {"phase": "pipeline", "step": "verification", "status": "started"})
+                verification = self.build_verifier.verify(project_dir)
+                verification = RepairLoop(
+                    self.build_verifier, self.repair_agent, self.max_repair_attempts
+                ).run(project_dir, verification)
+                self.telemetry.log_execution_trace(project_id, {
+                    "phase": "pipeline",
+                    "step": "verification",
+                    "status": verification.status.value,
+                    "repaired": verification.repaired,
+                })
+
             # Compute immediately post-generation workspace hash
             from ..utils.hash_utils import compute_deterministic_workspace_hash
             import json
-            from pathlib import Path
-            project_dir = Path(self.workspace_root) / project_id
             post_gen_hash = compute_deterministic_workspace_hash(project_dir)
             
             # Update planning_report with workspace_hash
             report.workspace_hash = post_gen_hash
+            if verification is not None:
+                report.build_verification = verification.model_dump(mode="json")
 
             # 2.5 Quality Gate Enforcement Removed
             # The compiler must remain independent from CI/CD responsibilities.
@@ -130,6 +152,8 @@ class ExecutionOrchestrator:
             }, indent=2))
 
             (artifacts_dir / "planning_report.json").write_text(report.model_dump_json(indent=2))
+            if verification is not None:
+                (artifacts_dir / "build_verification.json").write_text(verification.model_dump_json(indent=2))
             (artifacts_dir / "deployment_manifest.json").write_text(manifest.model_dump_json(indent=2))
 
             self.telemetry.log_execution_trace(project_id, {

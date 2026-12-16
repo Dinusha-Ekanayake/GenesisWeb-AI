@@ -88,6 +88,9 @@ class PlanningReport(BaseModel):
     graph_hashes: Dict[str, str] = Field(default_factory=dict)
     workspace_hash: str = ""
     assumptions: List[str] = Field(default_factory=list)
+    # Result of the post-generation build checks (genesis_engine.verification).
+    # None when verification was turned off with GENESIS_VERIFY_BUILD=0.
+    build_verification: Optional[Dict[str, Any]] = None
 
 class FileArtifact(BaseModel):
     path: str

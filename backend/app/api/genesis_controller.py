@@ -540,6 +540,19 @@ async def get_project_manifest(project_id: str):
         raise WorkspaceNotFoundError("Project not found")
     return api_response(data.get("deployment_manifest"))
 
+@router.get("/projects/{project_id}/verification", dependencies=[Depends(RequirePermission(Permission.READ_WORKSPACE))])
+@handle_exceptions
+async def get_project_verification(project_id: str):
+    """Build check results for a generated project, or null when verification did not run."""
+    valid_id = PathValidator.validate_project_id(project_id)
+    project_dir = PathValidator.resolve_and_validate_path(WORKSPACE_ROOT, valid_id, allow_hidden=True)
+    if not await FileSystemService.exists(project_dir):
+        raise WorkspaceNotFoundError("Project not found")
+    result_file = project_dir / "artifacts" / "build_verification.json"
+    if not await FileSystemService.exists(result_file):
+        return api_response(None)
+    return api_response(await FileSystemService.read_json(result_file))
+
 @router.get("/projects/{project_id}/graphs", dependencies=[Depends(RequirePermission(Permission.READ_WORKSPACE))])
 @handle_exceptions
 async def get_project_graphs(project_id: str):

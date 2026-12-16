@@ -48,6 +48,15 @@ class Packager:
                 
                 zipf.writestr(zinfo, content)
 
+    @staticmethod
+    def _build_status(planning_report: dict) -> str:
+        """SUCCESS / FAILED from the build checks, UNVERIFIED when they did not run."""
+        verification = planning_report.get("build_verification") or {}
+        return {
+            "PASSED": "SUCCESS",
+            "FAILED": "FAILED",
+        }.get(verification.get("status"), "UNVERIFIED")
+
     def bundle(self, project_id: str, planning_report: dict) -> DeploymentManifest:
         project_dir = self.workspace_root / project_id
         dist_dir = self.workspace_root.parent / "dist" / project_id
@@ -72,9 +81,10 @@ class Packager:
             rule_engine_score=planning_report.get("graph_integrity_score", 0),
             plugin_versions={
                 "FastApiMinimalGenerator": "1.0",
-                "NextJsMinimalGenerator": "1.0"
+                "NextJsMinimalGenerator": "1.0",
+                "ProjectDocsGenerator": "1.0",
             },
-            build_status="SUCCESS",
+            build_status=self._build_status(planning_report),
             deployment_hash=deployment_hash,
             workspace_hash=workspace_hash
         )
