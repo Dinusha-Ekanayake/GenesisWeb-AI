@@ -1,0 +1,150 @@
+{
+  "run_date": "2026-12-16",
+  "command": "python scripts/benchmark_genesis.py --frontend-build",
+  "results": {
+    "A": {
+      "validate": "PASS",
+      "score": 100,
+      "generate": "PASS",
+      "file_count": 45,
+      "generate_seconds": 1.2,
+      "verification": {
+        "status": "PASSED",
+        "checks": {
+          "backend_compile": {
+            "status": "PASSED",
+            "detail": "5 Python files compiled."
+          },
+          "backend_tests": {
+            "status": "PASSED",
+            "detail": "11 passed, 12 warnings in 0.04s"
+          },
+          "frontend_syntax": {
+            "status": "PASSED",
+            "detail": "12 TSX files checked."
+          },
+          "frontend_build": {
+            "status": "SKIPPED",
+            "detail": "Set GENESIS_VERIFY_FRONTEND=1 to run npm run build."
+          }
+        }
+      },
+      "code_files": 19,
+      "code_lines": 531,
+      "crud_pages": 0,
+      "frontend_build": {
+        "status": "PASSED",
+        "detail": "npm install + build in 18s"
+      },
+      "build_status": "SUCCESS"
+    },
+    "B": {
+      "validate": "PASS",
+      "score": 100,
+      "generate": "PASS",
+      "file_count": 49,
+      "generate_seconds": 1.3,
+      "verification": {
+        "status": "PASSED",
+        "checks": {
+          "backend_compile": {
+            "status": "PASSED",
+            "detail": "5 Python files compiled."
+          },
+          "backend_tests": {
+            "status": "PASSED",
+            "detail": "15 passed, 16 warnings in 0.06s"
+          },
+          "frontend_syntax": {
+            "status": "PASSED",
+            "detail": "16 TSX files checked."
+          },
+          "frontend_build": {
+            "status": "SKIPPED",
+            "detail": "Set GENESIS_VERIFY_FRONTEND=1 to run npm run build."
+          }
+        }
+      },
+      "code_files": 23,
+      "code_lines": 581,
+      "crud_pages": 0,
+      "frontend_build": {
+        "status": "PASSED",
+        "detail": "npm install + build in 19s"
+      },
+      "build_status": "SUCCESS"
+    },
+    "C": {
+      "validate": "PASS",
+      "score": 100,
+      "generate": "PASS",
+      "file_count": 53,
+      "generate_seconds": 1.3,
+      "verification": {
+        "status": "PASSED",
+        "checks": {
+          "backend_compile": {
+            "status": "PASSED",
+            "detail": "5 Python files compiled."
+          },
+          "backend_tests": {
+            "status": "PASSED",
+            "detail": "19 passed, 20 warnings in 0.08s"
+          },
+          "frontend_syntax": {
+            "status": "PASSED",
+            "detail": "20 TSX files checked."
+          },
+          "frontend_build": {
+            "status": "SKIPPED",
+            "detail": "Set GENESIS_VERIFY_FRONTEND=1 to run npm run build."
+          }
+        }
+      },
+      "code_files": 27,
+      "code_lines": 631,
+      "crud_pages": 0,
+      "frontend_build": {
+        "status": "PASSED",
+        "detail": "npm install + build in 18s"
+      },
+      "build_status": "SUCCESS"
+    },
+    "D": {
+      "validate": "PASS",
+      "score": 100,
+      "generate": "PASS",
+      "file_count": 52,
+      "generate_seconds": 1.6,
+      "verification": {
+        "status": "PASSED",
+        "checks": {
+          "backend_compile": {
+            "status": "PASSED",
+            "detail": "12 Python files compiled."
+          },
+          "backend_tests": {
+            "status": "PASSED",
+            "detail": "10 passed, 11 warnings in 0.13s"
+          },
+          "frontend_syntax": {
+            "status": "PASSED",
+            "detail": "10 TSX files checked."
+          },
+          "frontend_build": {
+            "status": "SKIPPED",
+            "detail": "Set GENESIS_VERIFY_FRONTEND=1 to run npm run build."
+          }
+        }
+      },
+      "code_files": 26,
+      "code_lines": 1137,
+      "crud_pages": 3,
+      "frontend_build": {
+        "status": "PASSED",
+        "detail": "npm install + build in 18s"
+      },
+      "build_status": "SUCCESS"
+    }
+  }
+}

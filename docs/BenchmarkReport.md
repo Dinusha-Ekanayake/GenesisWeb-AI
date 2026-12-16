@@ -18,3 +18,7 @@ Run the benchmarking suite via:
 ```bash
 python backend/scripts/benchmark_compiler.py
 ```
+
+## Generated app quality
+
+The end-to-end generated app benchmark (specs A to D, build checks, generated tests and `npm run build`) is reported in [GeneratedAppBenchmark.md](GeneratedAppBenchmark.md).

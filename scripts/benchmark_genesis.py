@@ -1,19 +1,30 @@
 #!/usr/bin/env python3
 """
-Genesis Engine -- Generated App Quality Benchmark (M18)
-=======================================================
-Runs validate + generate for 3 increasingly complex specs and reports results.
+Genesis Engine -- Generated App Quality Benchmark (M18, v2 in M39)
+==================================================================
+Runs validate + generate for increasingly complex specs and reports results.
 Uses only Python stdlib -- no external dependencies required.
+
+Specs A to C are the original M18 specs (pages and components only). Spec D is
+the C CRM with a data model (entities), which is how apps with real CRUD are
+generated today. For every generated app the benchmark also records the
+engine's build checks (GET /genesis/projects/{id}/verification) and, with
+--frontend-build, runs `npm install && npm run build` on a copy of the
+generated frontend.
 
 Usage:
     python scripts/benchmark_genesis.py
     python scripts/benchmark_genesis.py --backend-url http://127.0.0.1:8000
     python scripts/benchmark_genesis.py --skip-generate   # validate only, no workspace mutations
+    python scripts/benchmark_genesis.py --frontend-build --json-out benchmark.json
 """
 
 import argparse
 import json
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -78,7 +89,61 @@ BENCHMARK_SPECS = [
             ],
         },
     },
+    {
+        "id": "D",
+        "label": "Advanced -- SaaS CRM with data model (v2)",
+        "spec": {
+            "project_id": "benchmark_crm_entities_001",
+            "name": "SaaS CRM Application",
+            "description": (
+                "The benchmark C CRM with an explicit data model: customers, deals and activities "
+                "stored in the database with full create, read, update and delete screens."
+            ),
+            "app_type": "crm",
+            "pages": ["Dashboard", "Customers", "Deals", "Activities", "Settings"],
+            "components": ["Navbar", "StatsCard", "DataTable"],
+            "entities": ["Customer", "Deal", "Activity"],
+            "entity_definitions": [
+                {"name": "Customer", "fields": [
+                    {"name": "name", "type": "string", "required": True},
+                    {"name": "email", "type": "string", "required": True},
+                    {"name": "company", "type": "string", "required": False},
+                ]},
+                {"name": "Deal", "fields": [
+                    {"name": "title", "type": "string", "required": True},
+                    {"name": "amount", "type": "float", "required": True},
+                    {"name": "stage", "type": "string", "required": True},
+                    {"name": "closed", "type": "boolean", "required": False},
+                ]},
+                {"name": "Activity", "fields": [
+                    {"name": "summary", "type": "string", "required": True},
+                    {"name": "due_date", "type": "date", "required": False},
+                ]},
+            ],
+        },
+    },
 ]
+
+
+def frontend_build(ws_path: Path, npm: str, timeout: int = 900) -> dict:
+    """npm install && npm run build on a copy of the generated frontend."""
+    frontend = ws_path / "frontend"
+    if not (frontend / "package.json").exists():
+        return {"status": "SKIPPED", "detail": "no frontend/package.json"}
+    with tempfile.TemporaryDirectory(prefix="bench_fe_") as tmp:
+        work = Path(tmp) / "frontend"
+        shutil.copytree(frontend, work, ignore=shutil.ignore_patterns("node_modules", ".next"))
+        t0 = time.time()
+        for cmd in ([npm, "install", "--no-audit", "--no-fund"], [npm, "run", "build"]):
+            try:
+                proc = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=timeout,
+                                      env={**__import__("os").environ, "NEXT_TELEMETRY_DISABLED": "1"})
+            except subprocess.TimeoutExpired:
+                return {"status": "FAILED", "detail": f"{' '.join(cmd[1:])} timed out"}
+            if proc.returncode != 0:
+                out = (proc.stdout + proc.stderr).strip().splitlines()
+                return {"status": "FAILED", "detail": " | ".join(out[-8:])}
+        return {"status": "PASSED", "detail": f"npm install + build in {time.time() - t0:.0f}s"}
 
 
 def http(method, url, *, headers=None, data=None, timeout=180):
@@ -123,7 +188,7 @@ def read_file_head(path: Path, lines: int = 30) -> str:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Genesis Engine benchmark -- M18")
+    parser = argparse.ArgumentParser(description="Genesis Engine benchmark -- M18 / v2")
     parser.add_argument("--backend-url", default="http://127.0.0.1:8000", metavar="URL")
     parser.add_argument("--api-prefix", default="/api/v1", metavar="PATH")
     parser.add_argument("--username", default="developer")
@@ -135,10 +200,13 @@ def main():
     )
     parser.add_argument(
         "--spec",
-        choices=["A", "B", "C", "all"],
+        choices=["A", "B", "C", "D", "all"],
         default="all",
         help="Which benchmark spec to run (default: all)",
     )
+    parser.add_argument("--frontend-build", action="store_true",
+                        help="Also run npm install && npm run build for each generated frontend")
+    parser.add_argument("--json-out", metavar="FILE", help="Write the results as JSON to FILE")
     args = parser.parse_args()
 
     base = args.backend_url.rstrip("/")
@@ -256,6 +324,33 @@ def main():
             results[bid]["workspace_path"] = None
             results[bid]["file_count"] = 0
 
+        # v2: engine build checks, generated code size, optional frontend build
+        results[bid]["generate_seconds"] = round(t1 - t0, 1)
+        status, body = http("GET", f"{api}/genesis/projects/{pid}/verification", headers=auth, timeout=30)
+        verification = (body.get("data") if isinstance(body, dict) else None) or {}
+        results[bid]["verification"] = {
+            "status": verification.get("status", "missing"),
+            "checks": {c["name"]: {"status": c["status"], "detail": c.get("detail", "")}
+                       for c in verification.get("checks", [])},
+        }
+        print(f"  Build checks: {verification.get('status', 'missing')}")
+        for name, check in results[bid]["verification"]["checks"].items():
+            print(f"    {name:16} {check['status']:8} {check['detail']}")
+        if ws_path.exists():
+            code = [p for p in ws_path.rglob("*")
+                    if p.is_file() and p.suffix in {".py", ".ts", ".tsx", ".css"} and "artifacts" not in p.parts]
+            results[bid]["code_files"] = len(code)
+            results[bid]["code_lines"] = sum(len(p.read_text(encoding="utf-8", errors="replace").splitlines()) for p in code)
+            results[bid]["crud_pages"] = sum(1 for p in (ws_path / "frontend/app").rglob("page.tsx")
+                                             if "lib/api" in p.read_text(encoding="utf-8", errors="replace"))
+            print(f"  Code: {results[bid]['code_files']} files, {results[bid]['code_lines']} lines, "
+                  f"{results[bid]['crud_pages']} pages that call the API")
+        if args.frontend_build and ws_path.exists():
+            npm = shutil.which("npm.cmd") or shutil.which("npm") or "npm"
+            print("  Building the generated frontend (npm install + build)...")
+            results[bid]["frontend_build"] = frontend_build(ws_path, npm)
+            print(f"    {results[bid]['frontend_build']['status']}: {results[bid]['frontend_build']['detail']}")
+
         print()
 
     # Summary table
@@ -273,6 +368,19 @@ def main():
         print(f"    validate : {validate}  (score={score})")
         print(f"    generate : {generate}")
         print(f"    files    : {files}")
+        if "verification" in r:
+            print(f"    checks   : {r['verification']['status']}")
+        if "frontend_build" in r:
+            print(f"    npm build: {r['frontend_build']['status']}")
+        print()
+
+    if args.json_out:
+        slim = {bid: {k: v for k, v in r.items() if k != "manifest"} for bid, r in results.items()}
+        for bid, r in results.items():
+            if "manifest" in r:
+                slim[bid]["build_status"] = r["manifest"].get("build_status")
+        Path(args.json_out).write_text(json.dumps(slim, indent=2), encoding="utf-8")
+        print(f"Results written to {args.json_out}")
         print()
 
     # Print key file contents for inspection
@@ -291,7 +399,7 @@ def main():
                 "spec.json",
                 "frontend/app",
                 "backend/app/main.py",
-                "backend/app/routes",
+                "backend/app/routers",
             ]:
                 target = ws_path / rel
                 if target.is_file():
@@ -307,7 +415,10 @@ def main():
             print()
 
     all_passed = all(
-        r.get("validate") == "PASS" and (args.skip_generate or r.get("generate") == "PASS")
+        r.get("validate") == "PASS"
+        and (args.skip_generate or r.get("generate") == "PASS")
+        and r.get("verification", {}).get("status", "PASSED") != "FAILED"
+        and r.get("frontend_build", {}).get("status", "PASSED") != "FAILED"
         for r in results.values()
     )
     print("=" * 60)
