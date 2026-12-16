@@ -1,5 +1,19 @@
 # Decision Log
 
+## 2026-12-16 (M35, M36)
+
+Decision: M35 Runnable Generated App Shell and M36 Generated Backend Test Suite.
+
+1. **Generators get the spec through `RuleContext.spec`.** App name and description were not reachable from plugins. Adding an optional `spec` keeps every existing caller working and keeps output deterministic (it only depends on the spec and graphs).
+2. **Navigation is data, not markup.** `NAV_ITEMS` and `SECTIONS` arrays are emitted once and mapped in JSX, and every user-facing string goes through `json.dumps`, so names with quotes or braces cannot break TSX.
+3. **Entity pages win over same-named static pages.** `/team` is skipped when `/teams` exists; one place (`is_shadowed_by_entity`) decides it for both pages and navigation.
+4. **CORS is on by default but configurable.** Without it the generated frontend could never call its own API from a browser. Origins come from `ALLOWED_ORIGINS`.
+5. **README is its own plugin.** A `ProjectDocsGenerator` step keeps documentation out of the code generators and makes it visible in the generation plan.
+6. **Generated tests isolate the database in conftest.** `DATABASE_URL` is set before `app.database` is imported, so tests never touch `genesis_app.db`. httpx is capped below 0.28 because older Starlette TestClients break on 0.28.
+7. **UTF-8 writes.** Generated files used the OS default encoding (cp1252 on Windows), which would corrupt non-ASCII app names.
+
+---
+
 ## 2026-07-01 (M34)
 
 Decision: M34 — Generated App UI Styling Foundation. Improve generated Next.js app visual quality with a full CSS design system in `globals.css` and structured `className` attributes throughout entity pages. No external UI libraries. No behavior changes.

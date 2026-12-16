@@ -1571,3 +1571,19 @@ Milestone 34 is complete for Generated App UI Styling Foundation only:
 - `scripts/smoke_test_genesis.py --generate` → PASS
 
 **Platform frontend validation after M34:** Platform frontend not touched. Baseline unchanged: **23 files / 239 tests pass**.
+
+Milestone 35 is complete for the Runnable Generated App Shell:
+
+- Generated Next.js apps now have a real shell: `layout.tsx` carries the app name as title and brand and a header navigation linking every entity page and static page; `app/page.tsx` is a home page with a card per section. Static pages and components use the M34 design system classes.
+- A static page that an entity page already covers (for example `/team` next to `/teams`) is no longer generated, so navigation has no duplicates.
+- Generated FastAPI backends read `DATABASE_URL` from the environment (SQLite default) and add CORS for `ALLOWED_ORIGINS` (default localhost:3000), so the generated frontend can call the API from the browser. FastAPI title is the app name. The no-entity backend also gets CORS and `/health`.
+- New `ProjectDocsGenerator` plugin (generation step `gen_docs`, priority 4) writes `README.md` with the data model, endpoints, pages, local run steps, Docker and tests.
+- Docker templates now build the frontend (`npm run build`, API URL as build arg), keep SQLite on a volume, and publish the API on 8010 to match `.env.example`.
+- Workspace files are written as UTF-8 with LF line endings regardless of OS.
+
+Milestone 36 is complete for the Generated Backend Test Suite:
+
+- Every generated backend ships `tests/conftest.py` (isolated temp SQLite via `DATABASE_URL`), `tests/test_api.py`, `pytest.ini` and `requirements-dev.txt` (pytest, httpx<0.28).
+- Entity apps get a health test plus, per entity, a create/list/get/update/delete round trip, 404 checks and a 422 check when required fields exist. No-entity apps get a health test and a smoke call per planned endpoint.
+
+**Validation (all PASS):** `genesis_engine/tests` (9), `validate_m35.py` (incl. live CORS preflight and npm build), `validate_m36.py` (generated suites: 19 and 5 tests), and regressions `validate_m26`..`validate_m34`, `approve_plan_genesis.py`, `smoke_test_genesis.py --generate`.

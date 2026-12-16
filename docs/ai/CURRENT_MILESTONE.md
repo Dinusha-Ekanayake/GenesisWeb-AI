@@ -1,6 +1,6 @@
 # Current Milestone
 
-Status: complete — Milestone 34 (Generated App UI Styling Foundation).
+Status: complete — Milestone 36 (Generated Backend Test Suite).
 
 ## Completed Milestones
 
@@ -48,52 +48,34 @@ Status: complete — Milestone 34 (Generated App UI Styling Foundation).
 - M32: Multi-Field Entity Forms
 - M33: Generator Architecture Refactor
 - M34: Generated App UI Styling Foundation
+- M35: Runnable Generated App Shell
+- M36: Generated Backend Test Suite
 
 ## Current Validation Baseline
 
-From `frontend/`:
+Engine (from repo root, Python 3.11 venv with `backend/requirements.txt`):
 
-```powershell
-npm.cmd run lint
-npm.cmd run build
-npm.cmd test
-git diff --check
+```bash
+python -m pytest -q genesis_engine/tests        # 9 tests
+python scripts/validate_m35.py                  # needs backend on :8000
+python scripts/validate_m36.py
 ```
 
-Expected baseline (M34): lint pass, build pass, **23 files / 239 tests pass**, diff --check pass (CRLF warnings only).
-Platform frontend product code was not touched in M34.
+Platform frontend (from `frontend/`): `npm run lint`, `npm run build`, `npm test`. The platform frontend was not touched in M35/M36.
 
-Engine files changed in M34 (2 modified, 1 new script):
-- `genesis_engine/plugins/implementations/nextjs_generators/config_generator.py` — globals.css extended with full CSS design system
-- `genesis_engine/plugins/implementations/nextjs_generators/entity_page_generator.py` — className on all structural JSX elements, empty-state paragraph, error-banner class
-- `scripts/validate_m34.py` (new) — 11-section M34 validation runner
+Expected baseline (M36): engine tests 9 pass; validate_m26 to validate_m36 PASS; approve_plan_genesis and smoke_test_genesis --generate PASS.
 
-Engine files changed in M33 (17 files — 2 modified, 15 new):
-- `genesis_engine/plugins/implementations/nextjs_plugin.py` — rewritten as 48-line thin orchestrator; all logic extracted to `nextjs_generators/` subpackage.
-- `genesis_engine/plugins/implementations/fastapi_plugin.py` — rewritten as 24-line thin orchestrator; all logic extracted to `fastapi_generators/` subpackage.
-- `genesis_engine/plugins/implementations/nextjs_generators/__init__.py` (new)
-- `genesis_engine/plugins/implementations/nextjs_generators/config_generator.py` (new)
-- `genesis_engine/plugins/implementations/nextjs_generators/api_client_generator.py` (new)
-- `genesis_engine/plugins/implementations/nextjs_generators/types_generator.py` (new)
-- `genesis_engine/plugins/implementations/nextjs_generators/entity_page_generator.py` (new)
-- `genesis_engine/plugins/implementations/nextjs_generators/static_page_generator.py` (new)
-- `genesis_engine/plugins/implementations/nextjs_generators/component_generator.py` (new)
-- `genesis_engine/plugins/implementations/fastapi_generators/__init__.py` (new)
-- `genesis_engine/plugins/implementations/fastapi_generators/config_generator.py` (new)
-- `genesis_engine/plugins/implementations/fastapi_generators/database_generator.py` (new)
-- `genesis_engine/plugins/implementations/fastapi_generators/models_generator.py` (new)
-- `genesis_engine/plugins/implementations/fastapi_generators/schemas_generator.py` (new)
-- `genesis_engine/plugins/implementations/fastapi_generators/router_generator.py` (new)
-- `genesis_engine/plugins/implementations/fastapi_generators/main_generator.py` (new)
-- `genesis_engine/plugins/implementations/fastapi_generators/minimal_backend_generator.py` (new)
-
-No scripts changed in M33 — regressions from M26–M32 served as the full validation suite.
-
-**Generated frontend structure (entity apps, M32):**
-- `frontend/lib/api.ts` — generic CRUD client (unchanged from M30)
-- `frontend/lib/types.ts` — one `interface {Name}` + `type {Name}Create = Omit<{Name}, "id">` per entity (unchanged from M30)
-- `frontend/app/{plural}/page.tsx` — `"use client"` page per entity with list table, typed multi-field form (one input per non-id field), inline edit (all fields pre-populated), and delete
-- `frontend/.env.example` — `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8010` (unchanged from M30)
+Engine files changed in M35/M36:
+- `genesis_engine/plugins/implementations/app_meta.py` (new): app name, description and navigation sections from spec + graphs
+- `genesis_engine/plugins/implementations/nextjs_generators/layout_generator.py` (new): layout.tsx with header navigation, home page with section cards
+- `genesis_engine/plugins/implementations/fastapi_generators/cors.py` (new), `tests_generator.py` (new)
+- `genesis_engine/plugins/implementations/project_docs_plugin.py` (new): generated README.md
+- `nextjs_generators/config_generator.py`, `static_page_generator.py`, `component_generator.py`, `nextjs_plugin.py`
+- `fastapi_generators/database_generator.py`, `main_generator.py`, `minimal_backend_generator.py`, `config_generator.py`, `fastapi_plugin.py`
+- `genesis_engine/deployment/templates/*` (Dockerfiles and compose)
+- `genesis_engine/rules/base.py` (RuleContext.spec), `core/orchestrator.py`, `pipeline/planners/generation_builder.py`, `utils/workspace_adapter.py` (UTF-8 writes)
+- `genesis_engine/tests/test_generated_app.py` (new)
+- `scripts/_validation_common.py`, `scripts/validate_m35.py`, `scripts/validate_m36.py` (new)
 
 ## Stopping Point
 
