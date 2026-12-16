@@ -1,6 +1,6 @@
 # Current Milestone
 
-Status: complete — Milestone 37 (Build Verification and Repair Loop).
+Status: complete — Milestone 38 (Dashboard Plan Review Flow).
 
 ## Completed Milestones
 
@@ -51,6 +51,7 @@ Status: complete — Milestone 37 (Build Verification and Repair Loop).
 - M35: Runnable Generated App Shell
 - M36: Generated Backend Test Suite
 - M37: Build Verification and Repair Loop
+- M38: Dashboard Plan Review Flow
 
 ## Current Validation Baseline
 
@@ -61,11 +62,12 @@ python -m pytest -q genesis_engine/tests        # 27 tests
 python scripts/validate_m35.py                  # needs backend on :8000
 python scripts/validate_m36.py
 python scripts/validate_m37.py
+python scripts/validate_m38.py                  # also runs the plan review vitest suite
 ```
 
-Platform frontend (from `frontend/`): `npm run lint`, `npm run build`, `npm test`. The platform frontend was not touched in M35 to M37.
+Platform frontend (from `frontend/`): `npm run lint`, `npm run build`, `npm test`. The platform frontend's `src/lib` and `src/app/dashboard/lib` folders were never committed (an old `lib/` ignore rule), so 20 of 24 test files fail on a fresh clone until they are added. `tests/plan-review.test.tsx` (M38) does not depend on them and passes.
 
-Expected baseline (M37): engine tests 27 pass; validate_m26 to validate_m37 PASS; approve_plan_genesis and smoke_test_genesis --generate PASS. Every generation now reports `build_status` SUCCESS, FAILED or UNVERIFIED from its build checks.
+Expected baseline (M38): engine tests 27 pass; validate_m26 to validate_m38 PASS; approve_plan_genesis and smoke_test_genesis --generate PASS. Every generation now reports `build_status` SUCCESS, FAILED or UNVERIFIED from its build checks.
 
 Build verification settings:
 - `GENESIS_VERIFY_BUILD=0` turns the checks off (manifest says UNVERIFIED)
@@ -80,6 +82,14 @@ Engine files changed in M37:
 - `backend/app/api/genesis_controller.py`: `GET /api/v1/genesis/projects/{id}/verification`
 - `backend/requirements.txt`: pytest and httpx<0.28
 - `genesis_engine/tests/test_verification.py`, `scripts/validate_m37.py` (new)
+
+Files changed in M38:
+- `frontend/src/app/(app)/compiler/prompt/page.tsx` (new): "Start from a prompt" page
+- `frontend/src/components/compiler/plan-review/` (new): `PromptPlanner.tsx`, `ListEditor.tsx`, `VerificationSummary.tsx`, `planApi.ts`, `planEdits.ts`, `types.ts`
+- `frontend/src/components/compiler/CompilerWorkspace.tsx`: link to the prompt page
+- `frontend/src/components/run/RunArtifacts.tsx`: status banner shows FAILED and UNVERIFIED builds honestly
+- `backend/app/api/genesis_controller.py`: approve-and-generate merges repeated pages, entities and components; planner validation errors return 422
+- `frontend/tests/plan-review.test.tsx`, `scripts/validate_m38.py` (new)
 
 ## Stopping Point
 

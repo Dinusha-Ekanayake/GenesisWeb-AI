@@ -1597,3 +1597,14 @@ Every generation is now built and tested before it is packaged.
 - `RepairLoop` gives failing checks and the blamed files to a repair agent, applies whole-file edits and re-verifies, up to 2 attempts. Only existing files under backend/ or frontend/ with code suffixes may change; generated tests, `pytest.ini` and `requirements-dev.txt` are protected. If the build still fails, every change is rolled back.
 - The only real agent is `OpenAIRepairAgent`, built only when `GENESIS_REPAIR_WITH_LLM=1` and `OPENAI_API_KEY` are both set. Tests and validation use scripted agents and make no API calls.
 - Verification runs before the workspace hash is taken, because a repair can rewrite files. The result is stored in `planning_report.json` (`build_verification`), in `artifacts/build_verification.json`, and served by `GET /api/v1/genesis/projects/{id}/verification`.
+
+## M38 — Dashboard Plan Review Flow (2026-12-16)
+
+The dashboard now has a prompt-first path at `/compiler/prompt`, linked from the Compiler Workspace.
+
+- Describe the app, optionally name the project, and press **Propose a plan** (`POST /genesis/propose`).
+- Review and edit: app name, project id, description, data entities, pages and components. Removing an entity also drops its field definitions. Adding ignores repeats (case-insensitive). Plain-language problems (no name, bad project id, no pages) block approval.
+- **Approve and generate** sends the edited plan with `approval.approved = true` (`POST /genesis/approve-and-generate`), then loads `GET /projects/{id}/verification` and shows each build check, its detail, the failure log when a check failed, and any repair attempts. A link opens the run.
+- The page's API client lives in `plan-review/planApi.ts` and follows the dashboard conventions (`NEXT_PUBLIC_API_URL`, `genesis_token`, `{ success, data }` envelope, 401 clears the token and goes to /login). It does not import from `src/lib`, which is missing from the repository.
+- Found while validating: an edited plan that repeats a page (for example one the planner already proposed) crashed generation with a 500 "Duplicate routes detected". approve-and-generate now merges repeats, and any planner validation error returns 422 with the reason.
+- The run page's status banner no longer says "Deployment Bundle Ready" for FAILED or UNVERIFIED builds.

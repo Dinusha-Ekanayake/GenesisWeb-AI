@@ -1,5 +1,16 @@
 # Decision Log
 
+## 2026-12-16 (M38)
+
+Decision: M38 Dashboard Plan Review Flow.
+
+1. **New route instead of reworking the Compiler Workspace.** `/compiler/prompt` sits beside the spec editor, so the existing compiler page and its tests keep their behaviour. Each page links to the other.
+2. **Self-contained API client.** The dashboard's shared client is in `src/app/dashboard/lib`, which is not in the repository. The plan review code keeps its own small client with the same conventions so it builds and tests on a fresh clone. Once the lib folders are committed it can move onto `GenesisAPI`.
+3. **Edits are guarded on both sides.** The page prevents repeats and empty plans; the backend also merges repeated names, because the API is public and a repeat used to crash the planner.
+4. **Planner validation errors are client errors.** A `ValueError` from the planner during approve-and-generate is now a 422 with the reason instead of a 500.
+
+---
+
 ## 2026-12-16 (M37)
 
 Decision: M37 Build Verification and Repair Loop.
