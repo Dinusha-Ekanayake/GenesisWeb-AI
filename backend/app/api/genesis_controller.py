@@ -93,6 +93,18 @@ SUPPORTED_FRONTEND_FRAMEWORKS = {"nextjs"}
 SUPPORTED_BACKEND_FRAMEWORKS = {"fastapi"}
 
 
+def _unique_names(values):
+    seen = set()
+    result = []
+    for value in values or []:
+        clean = " ".join(str(value).split())
+        key = clean.lower()
+        if clean and key not in seen:
+            seen.add(key)
+            result.append(clean)
+    return result
+
+
 @router.post("/approve-and-generate", dependencies=[Depends(RequirePermission(Permission.COMPILE))])
 @handle_exceptions
 async def approve_and_generate(body: dict):
@@ -136,6 +148,13 @@ async def approve_and_generate(body: dict):
         raise HTTPException(status_code=422, detail=f"Invalid plan: {e}")
 
     project_id = PathValidator.validate_project_id(plan.project_id)
+
+    # Edited plans can repeat a page, entity or component (for example a page
+    # the planner already proposed). Repeats would produce duplicate routes, so
+    # keep the first of each, ignoring case and surrounding spaces.
+    plan.pages = _unique_names(plan.pages)
+    plan.components = _unique_names(plan.components)
+    plan.entities = _unique_names(plan.entities)
 
     if not plan.name.strip():
         raise HTTPException(status_code=422, detail="Plan validation failed: 'name' must not be empty.")
@@ -227,7 +246,12 @@ async def approve_and_generate(body: dict):
 
     # 7. Run compiler pipeline (validate → generate → build)
     compiler = _get_compiler_service()
-    manifest = await compiler.run_pipeline(spec)
+    try:
+        manifest = await compiler.run_pipeline(spec)
+    except ValueError as e:
+        # Planner validation errors (for example duplicate routes) are problems
+        # with the plan the user approved, not server faults.
+        raise HTTPException(status_code=422, detail=f"Plan validation failed: {e}")
 
     # 8. Persist the approved plan to artifacts/ AFTER the pipeline completes.
     #    The tamper-detection hash check inside execute_build() is already done at this point.

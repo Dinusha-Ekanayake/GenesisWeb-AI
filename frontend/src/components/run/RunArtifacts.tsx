@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, Download, FileJson } from "lucide-react";
+import { CheckCircle2, Download, FileJson, MinusCircle, XCircle } from "lucide-react";
 import type { DeploymentManifest } from "@/app/dashboard/types/genesis";
 import type { ArtifactFileViewModel, RunViewModel } from "@/lib/genesis/view-models";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,11 +23,25 @@ function formatBytes(bytes: number): string {
 // ── Sub-sections ──────────────────────────────────────────────────────────────
 
 function StatusBanner({ buildStatus }: { buildStatus: string }) {
+  // build_status comes from the engine's build checks: SUCCESS, FAILED or UNVERIFIED.
+  const failed = buildStatus === "FAILED";
+  const unverified = buildStatus === "UNVERIFIED";
+  const Icon = failed ? XCircle : unverified ? MinusCircle : CheckCircle2;
+  const title = failed
+    ? "Bundle packaged, but the build checks failed"
+    : unverified
+      ? "Bundle packaged without build checks"
+      : "Deployment Bundle Ready";
+  const iconClass = failed
+    ? "text-[color:var(--error)]"
+    : unverified
+      ? "text-[color:var(--text-tertiary)]"
+      : "text-success";
   return (
     <div className="flex items-center gap-3 rounded-lg border border-border bg-surface-raised px-4 py-3">
-      <CheckCircle2 className="h-5 w-5 shrink-0 text-success" aria-hidden="true" />
+      <Icon className={`h-5 w-5 shrink-0 ${iconClass}`} aria-hidden="true" />
       <div>
-        <p className="font-semibold text-foreground">Deployment Bundle Ready</p>
+        <p className="font-semibold text-foreground">{title}</p>
         <p className="text-sm text-[color:var(--text-secondary)]">
           Status:{" "}
           <code className="font-mono">{buildStatus}</code>

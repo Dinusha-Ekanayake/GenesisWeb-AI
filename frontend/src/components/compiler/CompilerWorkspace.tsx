@@ -67,6 +67,12 @@ export function CompilerWorkspace() {
           Write a specification, validate its structure, and compile it through the Genesis Engine
           pipeline. Status updates reflect live backend events.
         </p>
+        <Link
+          href="/compiler/prompt"
+          className="mt-1 text-xs font-medium text-[color:var(--text-secondary)] underline"
+        >
+          Or start from a prompt and review the plan first
+        </Link>
       </header>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:h-[540px]">
