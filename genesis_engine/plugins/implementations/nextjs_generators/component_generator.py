@@ -1,6 +1,7 @@
 from typing import List
 from ....models.outputs import FileArtifact
 from ...validators.tsx_validator import TsxValidator
+from ..app_meta import ts_string
 
 
 def generate_components(component_graph) -> List[FileArtifact]:
@@ -15,12 +16,13 @@ def generate_components(component_graph) -> List[FileArtifact]:
         path = f"frontend/components/{comp.name}.tsx"
         code = "\n".join([
             f"export default function {comp.name}() {{",
-            f"    return (",
-            f"        <div>",
-            f"            <span>{comp.name}</span>",
-            f"        </div>",
-            f"    );",
-            f"}}",
+            "    return (",
+            f'        <div className="component-placeholder" data-component={ts_string(comp.name)}>',
+            f"            <span>{{{ts_string(comp.name)}}}</span>",
+            "        </div>",
+            "    );",
+            "}",
+            "",
         ])
         is_valid, err_msg = TsxValidator.validate(code, filename=path)
         if not is_valid:

@@ -35,6 +35,16 @@ class GenerationBuilder:
             target_workspace_path="frontend/src/components"
         ))
         
+        steps.append(GenerationStep(
+            id="gen_docs",
+            description="Generate project README and run instructions",
+            target_plugin="ProjectDocsGenerator",
+            dependencies=["gen_api", "gen_components"],
+            execution_priority=4,
+            estimated_outputs=["README.md"],
+            target_workspace_path="."
+        ))
+
         adr.decisions.append(ArchitectureDecision(
             decision="Constructed GenerationPlan DAG",
             reason="Ensures backend is generated before frontend consumes it",

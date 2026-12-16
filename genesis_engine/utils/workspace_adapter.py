@@ -15,7 +15,7 @@ class WorkspaceAdapter:
 
         for filename, model in artifacts.items():
             file_path = project_dir / filename
-            with open(file_path, "w") as f:
+            with open(file_path, "w", encoding="utf-8") as f:
                 f.write(model.model_dump_json(indent=2))
 
     def write_code_artifacts(self, project_id: str, artifacts: list) -> None:
@@ -25,5 +25,6 @@ class WorkspaceAdapter:
         for artifact in artifacts:
             file_path = project_dir / artifact.path
             file_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(file_path, "w") as f:
+            # Always UTF-8 so non-ASCII app names never depend on the OS default encoding.
+            with open(file_path, "w", encoding="utf-8", newline="\n") as f:
                 f.write(artifact.content)

@@ -11,7 +11,8 @@ class RuleContext:
         api_graph=None, 
         database_graph=None, 
         dependency_graph=None,
-        report=None
+        report=None,
+        spec=None,
     ):
         self.feature_graph = feature_graph
         self.page_graph = page_graph
@@ -20,6 +21,8 @@ class RuleContext:
         self.database_graph = database_graph
         self.dependency_graph = dependency_graph
         self.report = report
+        # Optional ProjectSpecification; generators read app name/description from it.
+        self.spec = spec
 
 class Rule(ABC):
     @property

@@ -20,7 +20,7 @@ def test_deterministic_planning_pipeline(tmp_path):
     generation_plan = engine.plan(spec)
     
     assert isinstance(generation_plan, GenerationPlan)
-    assert len(generation_plan.steps) == 3 # DB, API, Components
+    assert len(generation_plan.steps) == 4  # DB, API, Components, Docs
     assert generation_plan.steps[0].id == "gen_database"
     
     # Check that disk flush occurred correctly

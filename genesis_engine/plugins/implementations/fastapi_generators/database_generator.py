@@ -1,11 +1,16 @@
 def generate_database_code() -> str:
-    return "\n".join([
+    lines = [
+        "import os",
+        "",
         "from sqlalchemy import create_engine",
         "from sqlalchemy.orm import sessionmaker, declarative_base",
         "",
         "",
-        'DATABASE_URL = "sqlite:///./genesis_app.db"',
-        'engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})',
+        "# Override with DATABASE_URL (any SQLAlchemy URL). SQLite is the zero-setup default.",
+        'DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./genesis_app.db")',
+        "",
+        'connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}',
+        "engine = create_engine(DATABASE_URL, connect_args=connect_args)",
         "SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)",
         "Base = declarative_base()",
         "",
@@ -17,4 +22,5 @@ def generate_database_code() -> str:
         "    finally:",
         "        db.close()",
         "",
-    ])
+    ]
+    return "\n".join(lines)

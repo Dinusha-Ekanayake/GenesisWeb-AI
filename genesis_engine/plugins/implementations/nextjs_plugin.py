@@ -9,6 +9,8 @@ from .nextjs_generators.types_generator import generate_types_code, pluralize
 from .nextjs_generators.entity_page_generator import generate_entity_page_code
 from .nextjs_generators.static_page_generator import generate_static_pages
 from .nextjs_generators.component_generator import generate_components
+from .nextjs_generators.layout_generator import generate_shell_files
+from .app_meta import app_name, app_description, nav_items
 
 
 class NextJsPlugin(GenerationPlugin):
@@ -42,7 +44,15 @@ class NextJsPlugin(GenerationPlugin):
                     raise ValueError(f"Generation Error (NextJsMinimalGenerator): {err_msg}")
                 artifacts.append(FileArtifact(path=path, content=page_code))
 
-        artifacts.extend(generate_static_pages(context.page_graph, entity_routes))
+        static_pages = generate_static_pages(context.page_graph, entity_routes)
+        has_root_page = any(a.path == "frontend/app/page.tsx" for a in static_pages)
+        artifacts.extend(generate_shell_files(
+            app_name(context),
+            app_description(context),
+            nav_items(context),
+            include_home=not has_root_page,
+        ))
+        artifacts.extend(static_pages)
         artifacts.extend(generate_components(context.component_graph))
 
         return artifacts

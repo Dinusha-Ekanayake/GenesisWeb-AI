@@ -72,13 +72,16 @@ class ExecutionOrchestrator:
                 api_graph=a_graph,
                 database_graph=db_graph,
                 dependency_graph=dep_graph,
+                spec=spec,
             )
             
             # Register plugins
             from ..plugins.implementations.fastapi_plugin import FastApiPlugin
             from ..plugins.implementations.nextjs_plugin import NextJsPlugin
+            from ..plugins.implementations.project_docs_plugin import ProjectDocsPlugin
             self.generation_engine.register_plugin(FastApiPlugin())
             self.generation_engine.register_plugin(NextJsPlugin())
+            self.generation_engine.register_plugin(ProjectDocsPlugin())
             
             # Execute generation
             self.generation_engine.execute(generation_plan, rule_context, project_id)

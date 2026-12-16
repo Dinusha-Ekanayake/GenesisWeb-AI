@@ -5,11 +5,17 @@ from .schemas_generator import generate_schemas_code
 from .database_generator import generate_database_code
 from .models_generator import generate_models_code, pluralize
 from .router_generator import generate_router_code
+from .tests_generator import generate_entity_tests
+from .cors import cors_lines, py_string
 
 
-def generate_entity_main_code(plurals: List[str]) -> str:
+def generate_entity_main_code(plurals: List[str], app_title: str = "Genesis App") -> str:
     lines = [
+        "import os",
+        "",
         "from fastapi import FastAPI",
+        "from fastapi.middleware.cors import CORSMiddleware",
+        "",
         "from .database import engine, Base",
         "from . import models",
     ]
@@ -21,9 +27,11 @@ def generate_entity_main_code(plurals: List[str]) -> str:
         "Base.metadata.create_all(bind=engine)",
         "",
         "",
-        'app = FastAPI(title="Genesis App")',
+        f"app = FastAPI(title={py_string(app_title)})",
         "",
     ]
+    lines += cors_lines()
+    lines.append("")
     for plural in plurals:
         lines.append(f'app.include_router({plural}_router, prefix="/api/v1")')
     lines += [
@@ -37,7 +45,7 @@ def generate_entity_main_code(plurals: List[str]) -> str:
     return "\n".join(lines)
 
 
-def generate_entity_backend(entities) -> List[FileArtifact]:
+def generate_entity_backend(entities, app_title: str = "Genesis App") -> List[FileArtifact]:
     artifacts = []
     plurals = [pluralize(t.name) for t in entities]
 
@@ -68,10 +76,12 @@ def generate_entity_backend(entities) -> List[FileArtifact]:
             raise ValueError(f"Generation Error (FastApiMinimalGenerator): {err}")
         artifacts.append(FileArtifact(path=f"backend/app/routers/{plural}.py", content=router_code))
 
-    main_code = generate_entity_main_code(plurals)
+    main_code = generate_entity_main_code(plurals, app_title)
     is_valid, err = PythonValidator.validate(main_code, "backend/app/main.py")
     if not is_valid:
         raise ValueError(f"Generation Error (FastApiMinimalGenerator): {err}")
     artifacts.append(FileArtifact(path="backend/app/main.py", content=main_code))
+
+    artifacts.extend(generate_entity_tests(entities))
 
     return artifacts

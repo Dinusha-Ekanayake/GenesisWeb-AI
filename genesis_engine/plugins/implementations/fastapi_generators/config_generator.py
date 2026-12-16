@@ -24,6 +24,7 @@ sqlalchemy>=2.0.0
     configs.append(FileArtifact(
         path="backend/.env.example",
         content="""DATABASE_URL=sqlite:///./genesis_app.db
+ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 SECRET_KEY=your-secret-key-here
 """,
     ))
