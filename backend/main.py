@@ -1,6 +1,13 @@
 import os
+from pathlib import Path
 
-from fastapi import FastAPI
+from dotenv import load_dotenv
+
+# Values in backend/.env (for example OPENAI_API_KEY) fill in anything the shell has not set.
+# This runs before the app modules are imported, because some read the environment at import time.
+load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
+
+from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 

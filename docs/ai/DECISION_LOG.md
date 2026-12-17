@@ -1,5 +1,17 @@
 # Decision Log
 
+## 2026-12-17 (M41)
+
+Decision: M41 AI Code Fill of Placeholder Pages and Components.
+
+1. **Fill only the placeholders.** The deterministic generators already produce working entity pages, API and tests. The model writes only the files that were empty stubs, so a bad answer can never break the parts that work.
+2. **Off unless asked, per run.** Each call costs money on the owner's key, so the feature needs both an explicit choice (checkbox, request option or `GENESIS_CODE_FILL=1`) and a key. The dashboard always sends an explicit choice.
+3. **Check, then verify, then roll back.** Static checks reject unsafe or broken files one by one; the normal build verification then runs on the filled app, and if the frontend checks fail every filled file is restored before the repair loop.
+4. **Tests never call the real API.** The agent honours `OPENAI_BASE_URL`, so the unit tests and `validate_m41.py` point it at a local stand-in with a dummy key. CI keeps the real key blank.
+5. **Read the key from `backend/.env` too.** `backend/main.py` loads that file without overriding the shell, so a local key no longer has to be exported by hand.
+
+---
+
 ## 2026-12-16 (M39, M40)
 
 Decision: M39 Generated App Benchmark v2 and M40 Repository Hygiene.

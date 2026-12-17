@@ -91,6 +91,8 @@ class PlanningReport(BaseModel):
     # Result of the post-generation build checks (genesis_engine.verification).
     # None when verification was turned off with GENESIS_VERIFY_BUILD=0.
     build_verification: Optional[Dict[str, Any]] = None
+    # AI code fill outcome (M41); None when the run did not ask for it.
+    code_fill: Optional[Dict[str, Any]] = None
 
 class FileArtifact(BaseModel):
     path: str

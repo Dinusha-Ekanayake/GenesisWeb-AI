@@ -1,3 +1,4 @@
+from typing import Optional
 import asyncio
 from genesis_engine.core.orchestrator import ExecutionOrchestrator
 from genesis_engine.models.spec import ProjectSpecification
@@ -17,9 +18,13 @@ class CompilerService:
     def __init__(self, orchestrator: ExecutionOrchestrator):
         self._orchestrator = orchestrator
 
-    async def run_pipeline(self, spec: ProjectSpecification):
-        """Execute the full compilation pipeline asynchronously."""
-        return await asyncio.to_thread(self._orchestrator.run_full_pipeline, spec)
+    async def run_pipeline(self, spec: ProjectSpecification, code_fill: Optional[bool] = None):
+        """Execute the full compilation pipeline asynchronously.
+
+        code_fill=True asks for AI code fill of placeholder files (needs OPENAI_API_KEY,
+        costs API credit); None leaves it to the GENESIS_CODE_FILL setting.
+        """
+        return await asyncio.to_thread(self._orchestrator.run_full_pipeline, spec, False, code_fill)
 
     async def run_deploy(self, project_id: str, planning_report: dict):
         """Execute the deployment packaging pipeline asynchronously."""

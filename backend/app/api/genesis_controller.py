@@ -118,6 +118,11 @@ async def approve_and_generate(body: dict):
     - approval.approved is not True
     - plan fields are invalid (empty pages, missing project_id/name)
     - technology_stack specifies an unsupported framework
+    - options is not an object, or options.ai_code_fill is given and is not a boolean
+
+    options.ai_code_fill = true asks a language model to write the placeholder pages
+    and components. It needs OPENAI_API_KEY on the server and costs API credit; without
+    a key the run still succeeds and reports the fill as skipped.
     """
     from genesis_engine.models.planning import ProposedApplicationPlan
     from genesis_engine.models.spec import ProjectSpecification
@@ -130,6 +135,13 @@ async def approve_and_generate(body: dict):
         raise HTTPException(status_code=422, detail="Field 'approval' must be an object.")
     if not isinstance(plan_dict, dict):
         raise HTTPException(status_code=422, detail="Field 'plan' must be an object.")
+    options = body.get("options") or {}
+    if not isinstance(options, dict):
+        raise HTTPException(status_code=422, detail="Field 'options' must be an object.")
+    # None (not given) falls back to the server's GENESIS_CODE_FILL setting.
+    ai_code_fill = options.get("ai_code_fill")
+    if ai_code_fill is not None and not isinstance(ai_code_fill, bool):
+        raise HTTPException(status_code=422, detail="Field 'options.ai_code_fill' must be true or false.")
 
     # 2. Validate approval FIRST — no filesystem work until this passes
     if not approval.get("approved", False):
@@ -247,7 +259,7 @@ async def approve_and_generate(body: dict):
     # 7. Run compiler pipeline (validate → generate → build)
     compiler = _get_compiler_service()
     try:
-        manifest = await compiler.run_pipeline(spec)
+        manifest = await compiler.run_pipeline(spec, code_fill=ai_code_fill)
     except ValueError as e:
         # Planner validation errors (for example duplicate routes) are problems
         # with the plan the user approved, not server faults.
@@ -281,11 +293,17 @@ async def approve_and_generate(body: dict):
         "approved_by": approval.get("approved_by", "user"),
     }
 
+    code_fill = None
+    fill_file = artifacts_dir / "code_fill.json"
+    if await FileSystemService.exists(fill_file):
+        code_fill = await FileSystemService.read_json(fill_file)
+
     return api_response({
         "status": "SUCCESS",
         "project_id": project_id,
         "manifest": manifest,
         "approved_plan_summary": approved_plan_summary,
+        "code_fill": code_fill,
     })
 
 
@@ -573,6 +591,19 @@ async def get_project_verification(project_id: str):
     if not await FileSystemService.exists(project_dir):
         raise WorkspaceNotFoundError("Project not found")
     result_file = project_dir / "artifacts" / "build_verification.json"
+    if not await FileSystemService.exists(result_file):
+        return api_response(None)
+    return api_response(await FileSystemService.read_json(result_file))
+
+@router.get("/projects/{project_id}/code-fill", dependencies=[Depends(RequirePermission(Permission.READ_WORKSPACE))])
+@handle_exceptions
+async def get_project_code_fill(project_id: str):
+    """What the AI code fill wrote for a project; data is empty when the run did not ask for it."""
+    valid_id = PathValidator.validate_project_id(project_id)
+    project_dir = PathValidator.resolve_and_validate_path(WORKSPACE_ROOT, valid_id, allow_hidden=True)
+    if not await FileSystemService.exists(project_dir):
+        raise WorkspaceNotFoundError("Project not found")
+    result_file = project_dir / "artifacts" / "code_fill.json"
     if not await FileSystemService.exists(result_file):
         return api_response(None)
     return api_response(await FileSystemService.read_json(result_file))

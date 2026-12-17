@@ -109,10 +109,12 @@ The ones you are most likely to change:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `OPENAI_API_KEY` | empty | Optional. Enables model-based planning. Without it, planning uses built-in blueprints. |
+| `OPENAI_API_KEY` | empty | Optional. Read from the shell or `backend/.env`. When set, each prompt proposal makes one model call for planning; without it, planning uses built-in blueprints. AI code fill and model repair also need it. |
 | `GENESIS_VERIFY_BUILD` | `1` | Set `0` to skip build verification. |
 | `GENESIS_VERIFY_FRONTEND` | `0` | Set `1` to also run `npm install` and `npm run build` on generated frontends. |
 | `GENESIS_REPAIR_WITH_LLM` | `0` | Set `1` (with an API key) to let a model try to fix a failing build. |
+| `GENESIS_CODE_FILL` | `0` | Set `1` (with an API key) to let a model write the placeholder pages and components of every generated app. The dashboard has a per-run checkbox instead. |
+| `GENESIS_CODE_FILL_MODEL` | `gpt-4o-mini` | Model used for AI code fill. |
 | `SQLALCHEMY_DATABASE_URL` | local Postgres | Database for the projects API. |
 | `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:8000/api/v1` | API address used by the dashboard. |
 
@@ -134,6 +136,9 @@ cd frontend && npm run lint && npx vitest run
 
 # End-to-end checks (start the backend first)
 python scripts/validate_m38.py
+
+# AI code fill against a local stand-in for OpenAI (starts its own backend, no paid calls)
+python scripts/validate_m41.py
 python scripts/benchmark_genesis.py --frontend-build
 ```
 
@@ -154,4 +159,4 @@ check, the dashboard lint and the plan review tests on every pull request.
 
 - Generated apps do not include sign-in, and entities have no relations between them yet.
 - Generated UI components are created as files but not yet placed on pages.
-- Filling in business logic with a model is not built; the generated code is the deterministic scaffold.
+- AI code fill writes only the placeholder pages and components, one model call per file (12 at most per run). Entity pages, the API and the tests stay deterministic.

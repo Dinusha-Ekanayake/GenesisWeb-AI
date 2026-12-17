@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ExternalLink, Loader2, Sparkles, XCircle } from "lucide-react";
 import { ListEditor } from "./ListEditor";
+import { CodeFillSummary } from "./CodeFillSummary";
 import { VerificationSummary, buildStatusHeadline } from "./VerificationSummary";
 import { approveAndGenerate, getVerification, proposePlan } from "./planApi";
 import { fieldsFor, planProblems, toProjectId, updatePlanList } from "./planEdits";
@@ -31,6 +32,7 @@ export function PromptPlanner() {
   const [result, setResult] = useState<GenerationResult | null>(null);
   const [verification, setVerification] = useState<BuildVerification | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [aiCodeFill, setAiCodeFill] = useState(false);
 
   const busy = stage === "proposing" || stage === "generating";
   const problems = plan ? planProblems(plan) : [];
@@ -54,7 +56,7 @@ export function PromptPlanner() {
     setError(null);
     setStage("generating");
     try {
-      const generated = await approveAndGenerate(plan, "Approved from the dashboard plan review.");
+      const generated = await approveAndGenerate(plan, "Approved from the dashboard plan review.", aiCodeFill);
       setResult(generated);
       try {
         setVerification(await getVerification(generated.project_id));
@@ -74,6 +76,7 @@ export function PromptPlanner() {
     setResult(null);
     setVerification(null);
     setError(null);
+    setAiCodeFill(false);
   };
 
   const edit = (changes: Partial<ProposedPlan>) => plan && setPlan({ ...plan, ...changes });
@@ -220,6 +223,23 @@ export function PromptPlanner() {
             </ul>
           )}
 
+          <label className="flex items-start gap-2 text-sm text-foreground">
+            <input
+              type="checkbox"
+              checked={aiCodeFill}
+              onChange={(e) => setAiCodeFill(e.target.checked)}
+              disabled={busy}
+              className="mt-1"
+            />
+            <span>
+              Let AI write the placeholder pages and components
+              <span className="block text-xs text-[color:var(--text-tertiary)]">
+                Uses the OpenAI key on the server. Each run makes one paid call per placeholder file (12 at most).
+                Unsafe code is rejected, and if the AI code breaks the build the placeholders are put back.
+              </span>
+            </span>
+          </label>
+
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={handleApprove} disabled={busy || problems.length > 0} className={primaryButton}>
               {stage === "generating" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
@@ -252,6 +272,7 @@ export function PromptPlanner() {
               </button>
             </div>
           </div>
+          <CodeFillSummary codeFill={result.code_fill} />
           <VerificationSummary verification={verification} />
         </section>
       )}

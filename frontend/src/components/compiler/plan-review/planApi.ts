@@ -65,12 +65,16 @@ export function proposePlan(prompt: string, projectId?: string): Promise<Propose
   });
 }
 
-export function approveAndGenerate(plan: ProposedPlan, notes = ""): Promise<GenerationResult> {
+// aiCodeFill asks the server's language model to write the placeholder pages and
+// components. It uses the OpenAI key on the server and each run costs money, so
+// the dashboard always sends an explicit choice and it is off unless ticked.
+export function approveAndGenerate(plan: ProposedPlan, notes = "", aiCodeFill = false): Promise<GenerationResult> {
   return request<GenerationResult>("/genesis/approve-and-generate", {
     method: "POST",
     body: JSON.stringify({
       plan,
       approval: { approved: true, approved_by: "dashboard", notes },
+      options: { ai_code_fill: aiCodeFill },
     }),
   });
 }

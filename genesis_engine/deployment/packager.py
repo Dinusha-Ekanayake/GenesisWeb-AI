@@ -57,6 +57,20 @@ class Packager:
             "FAILED": "FAILED",
         }.get(verification.get("status"), "UNVERIFIED")
 
+    @staticmethod
+    def _plugin_versions(planning_report: dict) -> dict:
+        versions = {
+            "FastApiMinimalGenerator": "1.0",
+            "NextJsMinimalGenerator": "1.0",
+            "ProjectDocsGenerator": "1.0",
+        }
+        # When a model wrote some files, the bundle is no longer reproducible from the plan
+        # alone, so the manifest names the model that took part.
+        fill = planning_report.get("code_fill") or {}
+        if fill.get("files_written"):
+            versions["AICodeFill"] = f"{fill.get('agent') or 'agent'}:{fill.get('model') or 'unknown'}"
+        return versions
+
     def bundle(self, project_id: str, planning_report: dict) -> DeploymentManifest:
         project_dir = self.workspace_root / project_id
         dist_dir = self.workspace_root.parent / "dist" / project_id
@@ -79,11 +93,7 @@ class Packager:
             project_id=project_id,
             graph_hashes=planning_report.get("graph_hashes", {}),
             rule_engine_score=planning_report.get("graph_integrity_score", 0),
-            plugin_versions={
-                "FastApiMinimalGenerator": "1.0",
-                "NextJsMinimalGenerator": "1.0",
-                "ProjectDocsGenerator": "1.0",
-            },
+            plugin_versions=self._plugin_versions(planning_report),
             build_status=self._build_status(planning_report),
             deployment_hash=deployment_hash,
             workspace_hash=workspace_hash

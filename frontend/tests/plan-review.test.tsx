@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PromptPlanner } from "../src/components/compiler/plan-review/PromptPlanner";
 import { VerificationSummary, buildStatusHeadline } from "../src/components/compiler/plan-review/VerificationSummary";
+import { CodeFillSummary } from "../src/components/compiler/plan-review/CodeFillSummary";
 import {
   addItem,
   planProblems,
@@ -149,6 +150,26 @@ describe("VerificationSummary", () => {
   });
 });
 
+describe("CodeFillSummary", () => {
+  it("explains a rollback and renders nothing without a result", () => {
+    const { container, rerender } = render(<CodeFillSummary codeFill={null} />);
+    expect(container).toBeEmptyDOMElement();
+    rerender(
+      <CodeFillSummary
+        codeFill={{
+          status: "rolled_back",
+          targets: ["frontend/app/dashboard/page.tsx"],
+          files_written: [],
+          files_rejected: [],
+          note: "The filled pages failed frontend_syntax, so the placeholders were restored.",
+        }}
+      />,
+    );
+    expect(screen.getByText(/placeholders were put back/)).toBeInTheDocument();
+    expect(screen.getByText(/failed frontend_syntax/)).toBeInTheDocument();
+  });
+});
+
 describe("PromptPlanner flow", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -189,10 +210,51 @@ describe("PromptPlanner flow", () => {
 
     const approveBody = JSON.parse(fetchMock.mock.calls[1][1].body);
     expect(approveBody.approval.approved).toBe(true);
+    expect(approveBody.options).toEqual({ ai_code_fill: false });
+    expect(screen.queryByLabelText("AI code fill")).not.toBeInTheDocument();
     expect(approveBody.plan.entities).toEqual(["Customer", "Invoice"]);
     expect(approveBody.plan.entity_definitions.map((d: any) => d.name)).toEqual(["Customer"]);
     expect(approveBody.plan.technology_stack).toEqual(plan.technology_stack);
     expect(fetchMock.mock.calls[2][0]).toMatch(/\/genesis\/projects\/acme_crm\/verification$/);
+  });
+
+  it("sends the AI code fill choice and shows what it wrote", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(envelope({ plan, editable: true, requires_approval_before_generation: true }))
+      .mockResolvedValueOnce(
+        envelope({
+          status: "SUCCESS",
+          project_id: "acme_crm",
+          manifest: { project_id: "acme_crm", build_status: "SUCCESS" },
+          code_fill: {
+            status: "partial",
+            agent: "openai",
+            model: "gpt-4o-mini",
+            targets: ["frontend/app/dashboard/page.tsx", "frontend/components/Navbar.tsx"],
+            files_written: ["frontend/app/dashboard/page.tsx"],
+            files_rejected: [{ path: "frontend/components/Navbar.tsx", reason: "contains a web address" }],
+            note: "The model wrote 1 of 2 file(s).",
+          },
+        }),
+      )
+      .mockResolvedValueOnce(envelope(verification));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PromptPlanner />);
+    fireEvent.change(screen.getByLabelText("What should the app do?"), { target: { value: "A CRM" } });
+    fireEvent.click(screen.getByRole("button", { name: /propose a plan/i }));
+    await screen.findByText("Review the plan");
+
+    const toggle = screen.getByRole("checkbox", { name: /let ai write the placeholder pages/i });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole("button", { name: /approve and generate/i }));
+
+    expect(await screen.findByText("AI wrote some of the placeholder files")).toBeInTheDocument();
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).options).toEqual({ ai_code_fill: true });
+    expect(screen.getByText("frontend/app/dashboard/page.tsx")).toBeInTheDocument();
+    expect(screen.getByText(/contains a web address/)).toBeInTheDocument();
   });
 
   it("blocks approval while the plan has problems", async () => {

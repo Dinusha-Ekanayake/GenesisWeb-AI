@@ -1620,3 +1620,13 @@ The M18 benchmark was rerun against the current engine with a fourth spec (a CRM
 - Platform backend tests repaired: the mutation tests imported a module that no longer exists and the test run hung on exit because the in-memory SQLite engine was never closed. 15 tests now pass.
 - Platform Docker setup fixed: the backend image now includes the engine, the database URL comes from the environment, and the dashboard image builds in standalone mode.
 - Still open: commit `frontend/src/lib` and `frontend/src/app/dashboard/lib` from the machine that has them.
+
+## M41 — AI Code Fill of Placeholder Pages and Components (2026-12-17)
+
+- A language model can now write the pages and components that the generators leave as placeholders (the ones that say "This page is ready for content." and the `component-placeholder` stubs). Entity pages, the API, the database code and the tests stay deterministic.
+- Off by default. Turn it on per run with the plan review checkbox or `options.ai_code_fill = true` on approve-and-generate, or for every run with `GENESIS_CODE_FILL=1`. It needs `OPENAI_API_KEY` (shell or `backend/.env`); without a key the run is recorded as skipped and the placeholders stay.
+- One model call per placeholder file, 12 at most per run. Model from `GENESIS_CODE_FILL_MODEL` (default `gpt-4o-mini`).
+- Every file is checked before it is written: it must parse, export a default component, import only React, Next.js and the app's own `lib`/`components` files, and must not contain web addresses, environment variables, browser storage, `eval`, `dangerouslySetInnerHTML` or script tags. A rejected file keeps its placeholder.
+- The app is then verified as before. If the filled files make the frontend checks fail, all of them are put back and the result says `rolled_back`.
+- The result is in the approve-and-generate response, `GET /projects/{id}/code-fill`, `artifacts/code_fill.json`, and the manifest's `plugin_versions.AICodeFill`.
+- Tested only against local stand-ins for OpenAI (unit tests and `scripts/validate_m41.py`); no paid call was made. A CRM filled by the stand-in also passed a real `npm run build`.

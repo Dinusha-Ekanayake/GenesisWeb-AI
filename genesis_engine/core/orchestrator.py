@@ -1,10 +1,16 @@
 from pathlib import Path
+from typing import Dict, Optional, Tuple
 from ..core.planning_engine import PlanningEngine
 from ..core.generation_engine import GenerationEngine
 from ..deployment.build_orchestrator import BuildOrchestrator
 from ..telemetry.execution_trace import TelemetryLogger
 from ..models.spec import ProjectSpecification
 from ..verification import BuildVerifier, RepairLoop, build_repair_agent_from_env, verification_enabled
+from ..verification.models import CheckStatus
+from ..codefill import (
+    CodeFillStep, build_code_fill_agent_from_env, code_fill_requested_by_env, restore_files,
+)
+from ..codefill.models import CodeFillResult
 
 class ExecutionOrchestrator:
     """
@@ -12,12 +18,15 @@ class ExecutionOrchestrator:
     Enforces strict execution ordering and prevents concurrent pipeline execution for the same project.
     """
     
-    def __init__(self, workspace_root: str, build_verifier=None, repair_agent=None, max_repair_attempts: int = 2):
+    def __init__(self, workspace_root: str, build_verifier=None, repair_agent=None, max_repair_attempts: int = 2,
+                 code_fill_agent=None):
         self.workspace_root = workspace_root
         self.build_verifier = build_verifier or BuildVerifier()
         # The LLM repair agent is opt-in (GENESIS_REPAIR_WITH_LLM=1 plus OPENAI_API_KEY).
         self.repair_agent = repair_agent if repair_agent is not None else build_repair_agent_from_env()
         self.max_repair_attempts = max_repair_attempts
+        # AI code fill is off unless a run asks for it; an injected agent is used by tests.
+        self.code_fill_agent = code_fill_agent
         self.planning_engine = PlanningEngine(workspace_root)
         self.generation_engine = GenerationEngine(workspace_root)
         self.build_orchestrator = BuildOrchestrator(workspace_root)
@@ -29,6 +38,32 @@ class ExecutionOrchestrator:
         # Ensure workspace exists before trying to lock
         lock_path.parent.mkdir(parents=True, exist_ok=True)
         return OSFileLock(lock_path)
+
+    def _run_code_fill(self, project_id: str, project_dir: Path, spec: ProjectSpecification,
+                       requested: Optional[bool]) -> Tuple[Optional[CodeFillResult], Dict[str, str]]:
+        """Runs the AI code fill when this run asks for it. Returns (result or None, originals)."""
+        if requested is None:
+            requested = code_fill_requested_by_env()
+        if not requested:
+            return None, {}
+        agent, reason = (self.code_fill_agent, "") if self.code_fill_agent is not None \
+            else build_code_fill_agent_from_env()
+        if agent is None:
+            return CodeFillResult(status="skipped", note=reason), {}
+        self.telemetry.log_execution_trace(project_id, {"phase": "pipeline", "step": "code_fill", "status": "started"})
+        result, originals = CodeFillStep(agent).run(project_dir, spec)
+        self.telemetry.log_execution_trace(project_id, {
+            "phase": "pipeline", "step": "code_fill", "status": result.status,
+            "files_written": len(result.files_written),
+        })
+        return result, originals
+
+    @staticmethod
+    def _fill_broke_build(verification) -> bool:
+        """Code fill only writes frontend files, so only a failing frontend check can be its fault."""
+        return verification.status == CheckStatus.FAILED and any(
+            c.name.startswith("frontend") for c in verification.failed_checks
+        )
 
     def validate_spec(self, spec: ProjectSpecification):
         """Phase 1: Validates the blueprint without generating code."""
@@ -44,7 +79,8 @@ class ExecutionOrchestrator:
             })
             return report
 
-    def run_full_pipeline(self, spec: ProjectSpecification, require_approval: bool = False):
+    def run_full_pipeline(self, spec: ProjectSpecification, require_approval: bool = False,
+                          code_fill: Optional[bool] = None):
         """Executes the full pipeline: Plan -> Validate -> Generate -> Package"""
         project_id = spec.project_id
         
@@ -94,10 +130,23 @@ class ExecutionOrchestrator:
             # 2.4 Build verification (and optional repair) on a scratch copy.
             # Runs before hashing because a repair may rewrite generated files.
             project_dir = Path(self.workspace_root) / project_id
+
+            # 2.3 Optional AI code fill of placeholder pages and components (costs API credit).
+            fill_result, fill_originals = self._run_code_fill(project_id, project_dir, spec, code_fill)
+
             verification = None
             if verification_enabled():
                 self.telemetry.log_execution_trace(project_id, {"phase": "pipeline", "step": "verification", "status": "started"})
                 verification = self.build_verifier.verify(project_dir)
+                if fill_result is not None and fill_originals and self._fill_broke_build(verification):
+                    # The model's files broke the frontend: put the placeholders back and check again.
+                    restore_files(project_dir, fill_originals)
+                    fill_result.status = "rolled_back"
+                    fill_result.note = ("The build failed with the AI-written files, so the placeholders were "
+                                        "restored. Failing checks: "
+                                        + ", ".join(c.name for c in verification.failed_checks))
+                    fill_result.files_written = []
+                    verification = self.build_verifier.verify(project_dir)
                 verification = RepairLoop(
                     self.build_verifier, self.repair_agent, self.max_repair_attempts
                 ).run(project_dir, verification)
@@ -117,6 +166,8 @@ class ExecutionOrchestrator:
             report.workspace_hash = post_gen_hash
             if verification is not None:
                 report.build_verification = verification.model_dump(mode="json")
+            if fill_result is not None:
+                report.code_fill = fill_result.model_dump(mode="json")
 
             # 2.5 Quality Gate Enforcement Removed
             # The compiler must remain independent from CI/CD responsibilities.
@@ -154,6 +205,8 @@ class ExecutionOrchestrator:
             (artifacts_dir / "planning_report.json").write_text(report.model_dump_json(indent=2))
             if verification is not None:
                 (artifacts_dir / "build_verification.json").write_text(verification.model_dump_json(indent=2))
+            if fill_result is not None:
+                (artifacts_dir / "code_fill.json").write_text(fill_result.model_dump_json(indent=2))
             (artifacts_dir / "deployment_manifest.json").write_text(manifest.model_dump_json(indent=2))
 
             self.telemetry.log_execution_trace(project_id, {

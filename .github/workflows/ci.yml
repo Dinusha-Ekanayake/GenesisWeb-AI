@@ -18,6 +18,7 @@ jobs:
       # Never call a paid model from CI
       OPENAI_API_KEY: ""
       GENESIS_REPAIR_WITH_LLM: "0"
+      GENESIS_CODE_FILL: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,6 +38,8 @@ jobs:
           (cd backend && python -m uvicorn main:app --port 8000 > ../backend.log 2>&1 &)
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/docs > /dev/null && break; sleep 1; done
           python scripts/validate_m37.py || (cat backend.log; exit 1)
+      - name: AI code fill check (local stand-in for the model, no paid calls)
+        run: python scripts/validate_m41.py --port 8012
 
   frontend:
     name: Dashboard lint and tests

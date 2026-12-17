@@ -66,9 +66,22 @@ export interface BuildVerification {
   note?: string | null;
 }
 
+export type CodeFillStatus = "skipped" | "applied" | "partial" | "failed" | "rolled_back" | "no_targets";
+
+export interface CodeFillResult {
+  status: CodeFillStatus;
+  agent?: string | null;
+  model?: string | null;
+  targets: string[];
+  files_written: string[];
+  files_rejected: { path: string; reason: string }[];
+  note?: string | null;
+}
+
 export interface GenerationResult {
   status: string;
   project_id: string;
   manifest: { project_id: string; build_status: string; [key: string]: unknown } | null;
   approved_plan_summary?: Record<string, unknown>;
+  code_fill?: CodeFillResult | null;
 }
