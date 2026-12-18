@@ -33,6 +33,8 @@ jobs:
       - name: Backend tests
         working-directory: backend
         run: python -m pytest -q
+      - name: API contract check (dashboard calls match backend routes)
+        run: python scripts/verify_contracts.py
       - name: End-to-end generation check
         run: |
           (cd backend && python -m uvicorn main:app --port 8000 > ../backend.log 2>&1 &)
@@ -42,7 +44,7 @@ jobs:
         run: python scripts/validate_m41.py --port 8012
 
   frontend:
-    name: Dashboard lint and tests
+    name: Dashboard lint, tests and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -57,12 +59,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - name: Plan review tests
-        run: npx vitest run tests/plan-review.test.tsx
-      # The shared helpers in src/lib were kept out of git by an old ignore rule.
-      # Once they are committed, the full suite and the production build run too.
-      - name: Full test suite and build
-        if: hashFiles('frontend/src/lib/**') != ''
-        run: |
-          npx vitest run
-          npm run build
+      - run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Production build
+        run: npm run build

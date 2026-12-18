@@ -7,6 +7,12 @@ import type { RunViewModel } from "@/lib/genesis/view-models";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LimitedState } from "@/components/routes/RouteScaffold";
+import {
+  describeFailedRule,
+  describeRuleTrace,
+  isRuleValidationPassing,
+  ruleOutcome,
+} from "@/lib/genesis/status";
 
 // ── Local helpers ─────────────────────────────────────────────────────────────
 
@@ -16,8 +22,9 @@ function formatPlanningMs(ms: number): string {
 }
 
 function RuleStatusBadge({ status }: { status: RuleExecutionTrace["status"] }) {
-  if (status === "PASS") return <Badge variant="success">PASS</Badge>;
-  if (status === "FAIL")
+  const outcome = ruleOutcome(status);
+  if (outcome === "PASS") return <Badge variant="success">PASS</Badge>;
+  if (outcome === "FAIL")
     return (
       <Badge variant="outline" className="border-[color:var(--error)] text-[color:var(--error)]">
         FAIL
@@ -33,7 +40,7 @@ function RuleStatusBadge({ status }: { status: RuleExecutionTrace["status"] }) {
 // ── Sub-sections ──────────────────────────────────────────────────────────────
 
 function StatusHeader({ report }: { report: PlanningReport }) {
-  const isSuccess = report.rule_validation_status === "SUCCESS";
+  const isSuccess = isRuleValidationPassing(report.rule_validation_status);
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised p-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex items-center gap-3">
@@ -126,7 +133,9 @@ function CoverageCard({ report }: { report: PlanningReport }) {
     { label: "DB Coverage", value: cov.db_coverage },
     { label: "UI Coverage", value: cov.ui_coverage },
     { label: "Overall Score", value: cov.overall_score },
-  ] as const;
+  ].filter((item): item is { label: string; value: number } => typeof item.value === "number");
+  const missing = cov.missing_graph_rules ?? [];
+  const untriggered = cov.untriggered_rules ?? [];
 
   return (
     <Card>
@@ -134,24 +143,36 @@ function CoverageCard({ report }: { report: PlanningReport }) {
         <CardTitle className="text-base">Rule Coverage</CardTitle>
         <CardDescription>Coverage scores from the rule validation engine.</CardDescription>
       </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {items.map((item) => (
-            <div
-              key={item.label}
-              className="flex flex-col items-center rounded-md border border-border bg-surface-base p-3 text-center"
-            >
-              <span className="font-mono text-xl font-bold text-foreground">{item.value}</span>
-              <span className="mt-1 text-xs text-[color:var(--text-tertiary)]">{item.label}</span>
-            </div>
-          ))}
-        </div>
+      <CardContent className="space-y-3">
+        {items.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {items.map((item) => (
+              <div
+                key={item.label}
+                className="flex flex-col items-center rounded-md border border-border bg-surface-base p-3 text-center"
+              >
+                <span className="font-mono text-xl font-bold text-foreground">{item.value}</span>
+                <span className="mt-1 text-xs text-[color:var(--text-tertiary)]">{item.label}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="text-sm text-[color:var(--text-secondary)]">
+          {missing.length === 0
+            ? "Every graph is covered by at least one rule."
+            : `Graphs with no rule: ${missing.join(", ")}`}
+        </p>
+        {untriggered.length > 0 && (
+          <p className="text-sm text-[color:var(--text-secondary)]">
+            Rules that never ran: {untriggered.join(", ")}
+          </p>
+        )}
       </CardContent>
     </Card>
   );
 }
 
-function FailedRulesSection({ rules }: { rules: string[] }) {
+function FailedRulesSection({ rules }: { rules: PlanningReport["failed_rules"] }) {
   if (rules.length === 0) return null;
   return (
     <Card>
@@ -171,7 +192,7 @@ function FailedRulesSection({ rules }: { rules: string[] }) {
               key={idx}
               className="rounded-md border border-[color:var(--error)] bg-surface-raised px-3 py-2 font-mono text-xs text-[color:var(--error)]"
             >
-              {rule}
+              {describeFailedRule(rule)}
             </li>
           ))}
         </ul>
@@ -227,12 +248,14 @@ function RuleTraceSection({ trace }: { trace: RuleExecutionTrace[] }) {
             <div key={idx} className="rounded-md border border-border bg-surface-raised p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground">{entry.rule_name}</p>
+                  <p className="text-sm font-medium text-foreground">{entry.rule_name || entry.rule_id}</p>
                   <code className="text-xs text-[color:var(--text-tertiary)]">{entry.rule_id}</code>
                 </div>
                 <RuleStatusBadge status={entry.status} />
               </div>
-              <p className="mt-2 text-sm text-[color:var(--text-secondary)]">{entry.message}</p>
+              {describeRuleTrace(entry) && (
+                <p className="mt-2 text-sm text-[color:var(--text-secondary)]">{describeRuleTrace(entry)}</p>
+              )}
               {entry.context != null &&
                 typeof entry.context === "object" &&
                 Object.keys(entry.context).length > 0 && (

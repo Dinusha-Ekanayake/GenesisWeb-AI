@@ -21,13 +21,21 @@ from pathlib import Path
 
 ROOT_DIR = Path(__file__).parent.parent.resolve()
 FRONTEND_API_FILE = ROOT_DIR / "frontend" / "src" / "app" / "dashboard" / "lib" / "genesis-api.ts"
+# The prompt planner has its own small client (request<...>(...)) for the plan review flow.
+PLAN_API_FILE = ROOT_DIR / "frontend" / "src" / "components" / "compiler" / "plan-review" / "planApi.ts"
 
 # These endpoints are known to require direct form-data submission (OAuth2)
 # and therefore do NOT appear in the TypeScript GenesisAPI object.
 EXCLUDED_ENDPOINTS = {
     "/api/v1/auth/token",
-    "/api/v1/genesis/parse",  # Explicitly marked "Not Implemented" placeholder
 }
+
+PARAM_PATTERN = re.compile(r"\{[^}]+\}")
+
+
+def normalize_params(path: str) -> str:
+    """Replace every path parameter with {param} so both sides compare by shape."""
+    return PARAM_PATTERN.sub("{param}", path)
 
 
 def load_openapi_schema():
@@ -64,7 +72,7 @@ def extract_backend_paths(schema: dict) -> set:
         for method in methods:
             if method.upper() in ("GET", "POST", "PUT", "DELETE", "PATCH"):
                 full_path = f"{prefix}{path}" if not path.startswith(prefix) else path
-                paths.add(f"{method.upper()} {full_path}")
+                paths.add(f"{method.upper()} {normalize_params(full_path)}")
     return paths
 
 
@@ -75,15 +83,15 @@ def extract_frontend_paths(ts_content: str) -> set:
     """
     # Match both static and template literal paths inside fetchWrapper calls
     paths = set()
-    # Match fetchWrapper<...>(`/genesis/...` or "/genesis/...")
+    # Match fetchWrapper<...>(`/genesis/...` or "/genesis/..."), across line breaks too
     pattern = re.compile(
-        r'fetchWrapper\s*<[^>]*>\s*\(\s*[`\'"]([^`\'"]+)[`\'"]',
+        r'(?:fetchWrapper|request)\s*<[^>]*>\s*\(\s*[`\'"]([^`\'"]+)[`\'"]',
         re.MULTILINE
     )
     for match in pattern.finditer(ts_content):
         path = match.group(1)
         # Normalize dynamic segments: /projects/${id}/graphs → /projects/{id}/graphs
-        path = re.sub(r'\$\{[^}]+\}', '{id}', path)
+        path = re.sub(r'\$\{[^}]+\}', '{param}', path)
         # strip query parameters
         path = path.split("?")[0]
         paths.add(f"/api/v1{path}")
@@ -105,6 +113,8 @@ def run_contract_verification():
         sys.exit(1)
 
     ts_content = FRONTEND_API_FILE.read_text(encoding="utf-8")
+    if PLAN_API_FILE.exists():
+        ts_content += "\n" + PLAN_API_FILE.read_text(encoding="utf-8")
     frontend_paths = extract_frontend_paths(ts_content)
 
     print(f"\nBackend endpoints:  {len(backend_paths)}")

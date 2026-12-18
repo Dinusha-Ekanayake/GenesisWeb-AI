@@ -36,7 +36,7 @@ for measured results.
 | `backend/` | Platform API (FastAPI): sign-in, prompt planning, approve-and-generate, project and artifact endpoints |
 | `frontend/` | Platform dashboard (Next.js): compiler workspace, plan review, runs, artifacts |
 | `scripts/` | End-to-end validation scripts (`validate_m*.py`), benchmark and smoke tests |
-| `docs/` | Architecture, API, security, testing and benchmark reports; `docs/ai/` holds milestone history |
+| `docs/` | Architecture, API, security, testing and benchmark reports; `docs/project/` holds the milestone history, decision log and development log |
 | `workspace/` | Generated projects (created at run time, not committed) |
 
 ## Quick start
@@ -83,8 +83,9 @@ These accounts are for local use only. Set `SECRET_KEY` and
 
 In the dashboard, open **Compiler** and choose **Or start from a prompt and review the plan first**. Describe the app,
 review and edit the proposed pages, components and data entities, then
-approve. The run page shows the build status, the verification checks and the
-download link for the bundle.
+approve. The run page shows the build status and the verification checks, and
+links to the planning report, architecture graphs, workspace files and the
+artifacts page, where you can download the bundle.
 
 From the command line:
 
@@ -123,6 +124,14 @@ model-based feature is off unless you turn it on.
 
 ## Tests
 
+Run every check CI runs, in the same order, offline (no paid API calls):
+
+```bash
+python scripts/quality_gate.py
+```
+
+Or run the parts on their own:
+
 ```bash
 # Engine unit tests
 python -m pytest -q genesis_engine/tests
@@ -131,8 +140,11 @@ python -m pytest -q genesis_engine/tests
 pip install -r backend/requirements-dev.txt
 cd backend && python -m pytest -q
 
+# Dashboard API calls match real backend routes
+python scripts/verify_contracts.py
+
 # Dashboard
-cd frontend && npm run lint && npx vitest run
+cd frontend && npm run lint && npm run typecheck && npx vitest run && npm run build
 
 # End-to-end checks (start the backend first)
 python scripts/validate_m38.py
@@ -142,8 +154,9 @@ python scripts/validate_m41.py
 python scripts/benchmark_genesis.py --frontend-build
 ```
 
-GitHub Actions runs the engine and backend tests, one end-to-end generation
-check, the dashboard lint and the plan review tests on every pull request.
+GitHub Actions runs the engine and backend tests, the contract check, the
+end-to-end generation and AI code fill checks, and the dashboard lint,
+typecheck, unit tests and production build on every pull request.
 
 ## Documentation
 
@@ -153,7 +166,7 @@ check, the dashboard lint and the plan review tests on every pull request.
 - [Testing guide](docs/TestingGuide.md)
 - [Security](docs/Security.md)
 - [Generated app benchmark](docs/GeneratedAppBenchmark.md)
-- [Milestone history](docs/ai/CURRENT_MILESTONE.md)
+- [Milestone history](docs/project/MILESTONES.md)
 
 ## Known limits
 

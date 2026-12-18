@@ -85,11 +85,13 @@ secrets/
 # GENESIS ENGINE — RUNTIME OUTPUTS
 # =============================================================================
 
-# Compiler workspace outputs (generated per run, never committed)
-workspace/
+# Compiler workspace outputs (generated per run, never committed).
+# Anchored to the repo root so source folders with the same name (for example the
+# dashboard's runs/[runId]/workspace and artifacts routes) are not ignored.
+/workspace/
 
 # Deployment artifact bundles
-artifacts/
+/artifacts/
 
 # LangGraph / LangChain cache
 .langchain/

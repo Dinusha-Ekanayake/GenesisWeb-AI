@@ -5,6 +5,12 @@ import { RunRouteScaffold } from "../src/components/routes/RunRouteScaffold";
 import type { RunViewModel, ArtifactBundleViewModel } from "../src/lib/genesis/view-models";
 import type { DeploymentManifest } from "../src/app/dashboard/types/genesis";
 
+const mockDownloadArtifact = vi.fn();
+vi.mock("../src/app/dashboard/lib/genesis-api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/app/dashboard/lib/genesis-api")>();
+  return { ...actual, downloadArtifact: (...args: unknown[]) => mockDownloadArtifact(...args) };
+});
+
 // ── Module mocks ──────────────────────────────────────────────────────────────
 
 const mockUseProject = vi.fn();
@@ -293,5 +299,19 @@ describe("RunRouteScaffold artifacts surface", () => {
 
     expect(screen.getByText(/No artifact bundle available/i)).toBeInTheDocument();
     expect(screen.queryByText("Deployment Bundle Ready")).not.toBeInTheDocument();
+  });
+});
+
+describe("RunArtifacts download click", () => {
+  it("downloads through the authenticated helper instead of following the link", async () => {
+    mockDownloadArtifact.mockResolvedValue(undefined);
+    render(<RunArtifacts run={RUN_WITH_BUNDLE} />);
+
+    const link = screen.getByRole("link", { name: /Download deployment_bundle\.zip/i });
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    link.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(mockDownloadArtifact).toHaveBeenCalledWith("project-1", "deployment_bundle.zip");
   });
 });

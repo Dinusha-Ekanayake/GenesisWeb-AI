@@ -1,37 +1,41 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from "@playwright/test";
 
-test.describe('Genesis Engine E2E Workflow', () => {
-  test('Completes the full pipeline', async ({ page }) => {
-    // 1. Login
-    await page.goto('/login');
-    await page.fill('input[placeholder="Username"]', 'admin');
-    await page.fill('input[placeholder="Password"]', 'admin');
-    await page.click('button:has-text("Sign in")');
-    await page.waitForURL('/dashboard');
+// Needs the backend running on NEXT_PUBLIC_API_URL (default http://127.0.0.1:8000/api/v1)
+// with the default developer account. Playwright starts the dashboard itself.
+const USERNAME = process.env.GENESIS_E2E_USER ?? "developer";
+const PASSWORD = process.env.GENESIS_E2E_PASSWORD ?? "devpassword";
 
-    // 2. Submit Specification & 3. Validation & 4. Generation
-    await page.click('button:has-text("Compile Project")');
-    await expect(page.locator('text=Compiler Error').or(page.locator('text=Compilation Complete'))).toBeVisible({ timeout: 15000 });
+test.describe("Genesis dashboard end-to-end", () => {
+  test("signs in, compiles the sample spec and opens every run view", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel("Username").fill(USERNAME);
+    await page.getByLabel("Password").fill(PASSWORD);
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await page.waitForURL("**/dashboard");
 
-    // 5. Planning Report
-    await page.click('button:has-text("Report")');
-    await expect(page.locator('text=Architecture Report')).toBeVisible();
+    await page.goto("/compiler");
+    await page.getByRole("button", { name: /Run Compiler/ }).click();
+    await expect(page.getByText(/Compilation complete/)).toBeVisible({ timeout: 120_000 });
 
-    // 6. Graph Viewer
-    await page.click('button:has-text("Graph")');
-    await expect(page.locator('text=Tree')).toBeVisible();
+    await page.getByRole("link", { name: /View latest known Run/ }).click();
+    await expect(page).toHaveURL(/\/projects\/[^/]+\/runs\/[^/]+$/);
+    const runUrl = page.url();
 
-    // 7. Workspace Explorer
-    await page.click('button:has-text("Workspace")');
-    await expect(page.locator('text=backend')).toBeVisible();
+    await page.goto(`${runUrl}/report`);
+    await expect(page.getByText(/Rule Engine/).first()).toBeVisible();
 
-    // 8. Timeline
-    await page.click('button:has-text("Timeline")');
-    await expect(page.locator('text=Execution Traces')).toBeVisible();
+    await page.goto(`${runUrl}/architecture`);
+    await expect(page.getByText(/graph/i).first()).toBeVisible();
 
-    // 9. Artifact Download
-    // Cannot easily test file download without setting up a handler, 
-    // but we can verify the button is there.
-    await expect(page.locator('button:has-text("Download Bundle")')).toBeVisible();
+    await page.goto(`${runUrl}/workspace`);
+    await expect(page.getByText("frontend").first()).toBeVisible();
+
+    await page.goto(`${runUrl}/artifacts`);
+    const bundleLink = page.getByRole("link", { name: /Download deployment_bundle\.zip/ });
+    await expect(bundleLink).toBeVisible();
+
+    const download = page.waitForEvent("download");
+    await bundleLink.click();
+    expect((await download).suggestedFilename()).toBe("deployment_bundle.zip");
   });
 });

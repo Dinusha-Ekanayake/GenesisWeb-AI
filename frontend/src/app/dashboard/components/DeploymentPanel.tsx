@@ -1,21 +1,17 @@
 "use client";
 
 import { useProjectManifest } from "../lib/hooks";
+import { downloadArtifact } from "../lib/genesis-api";
+import { toast } from "sonner";
 import { Download, Package, CheckCircle2, FileJson, FileArchive, Loader2 } from "lucide-react";
 
 export default function DeploymentPanel({ projectId }: { projectId: string }) {
   const { data: manifest, isLoading } = useProjectManifest(projectId);
 
-  const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
-
   const handleDownload = (filename: string) => {
-    const url = `${API_BASE}/genesis/projects/${projectId}/artifacts/${filename}`;
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    downloadArtifact(projectId, filename).catch((error: Error) => {
+      toast.error(`Could not download ${filename}: ${error.message}`);
+    });
   };
 
   if (isLoading) {

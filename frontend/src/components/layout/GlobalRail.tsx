@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Box, FolderKanban, PlayCircle, ScrollText, Settings, TerminalSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 
 const navItems = [
   { label: "Projects", href: "/projects", icon: FolderKanban, enabled: true },
@@ -48,7 +49,8 @@ export function GlobalRail() {
         })}
       </nav>
 
-      <div className="border-t border-border py-3">
+      <div className="flex flex-col items-center gap-1 border-t border-border py-3">
+        <NotificationCenter />
         <Link href="/settings" className={cn(
           "flex h-9 w-9 items-center justify-center rounded-sm border border-transparent text-[color:var(--text-tertiary)] transition-colors duration-default hover:bg-surface-hover hover:text-foreground",
           isActivePath(pathname, "/settings") && "border-border-accent bg-accent-subtle text-accent"

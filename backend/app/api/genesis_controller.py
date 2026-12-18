@@ -4,6 +4,7 @@ import sys
 import asyncio
 import uuid
 from pathlib import Path
+from typing import Optional
 from datetime import datetime
 from functools import wraps
 
@@ -337,11 +338,6 @@ async def propose_plan(body: dict):
     })
 
 
-@router.post("/parse", dependencies=[Depends(RequirePermission(Permission.COMPILE))])
-@handle_exceptions
-async def parse_prompt(prompt: str):
-    return api_response({"status": "Not Implemented", "message": "Use direct spec submission for now."})
-
 @router.post("/plan", dependencies=[Depends(RequirePermission(Permission.COMPILE))])
 @handle_exceptions
 async def plan_spec(body: dict):
@@ -496,12 +492,113 @@ async def list_projects():
     projects.sort(key=lambda x: x["created_at"], reverse=True)
     return api_response(projects)
 
+# Folders that hold build tooling or caches, not generated source; left out of file lists.
+_WORKSPACE_SKIP_DIRS = {"node_modules", ".next", "__pycache__", ".pytest_cache", "venv", ".venv"}
+_MAX_WORKSPACE_FILES = 2000
+
+
+def _list_workspace_files(project_dir: Path) -> list:
+    """Relative paths of the generated files, without dependency folders or blocked names."""
+    files = []
+    for root, dirs, names in os.walk(project_dir):
+        dirs[:] = sorted(
+            d for d in dirs
+            if d not in _WORKSPACE_SKIP_DIRS and d not in PathValidator.FORBIDDEN_NAMES
+        )
+        for name in sorted(names):
+            if name in PathValidator.FORBIDDEN_NAMES:
+                continue
+            rel = (Path(root) / name).relative_to(project_dir).as_posix()
+            files.append(rel)
+            if len(files) >= _MAX_WORKSPACE_FILES:
+                return files
+    return files
+
+
+def _artifact_type(name: str) -> str:
+    suffix = Path(name).suffix.lower().lstrip(".")
+    return suffix or "file"
+
+
+BUNDLE_NAME = "deployment_bundle.zip"
+
+
+def _bundle_locations(project_id: str) -> list:
+    """Where a project's deployment bundle can live, newest layout first.
+
+    The packager writes dist/{project_id}/deployment_bundle.zip next to the
+    workspace folder; older runs kept it in workspace/{project_id}/exports/.
+    """
+    workspace_root = Path(WORKSPACE_ROOT)
+    return [
+        (str(workspace_root.parent / "dist"), f"{project_id}/{BUNDLE_NAME}"),
+        (str(workspace_root), f"{project_id}/exports/{BUNDLE_NAME}"),
+    ]
+
+
+def _find_bundle(project_id: str) -> Optional[Path]:
+    for root, relative in _bundle_locations(project_id):
+        candidate = Path(PathValidator.resolve_and_validate_path(root, relative))
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _list_artifact_files(project_dir: Path) -> list:
+    """Files the artifact download endpoint can serve: artifacts/* and the export bundle."""
+    entries = []
+    artifacts_dir = project_dir / "artifacts"
+    if artifacts_dir.is_dir():
+        for f in sorted(artifacts_dir.iterdir()):
+            if not f.is_file():
+                continue
+            try:
+                PathValidator.validate_artifact_name(f.name)
+            except WorkspaceSecurityError:
+                continue
+            entries.append({
+                "path": f"artifacts/{f.name}",
+                "type": _artifact_type(f.name),
+                "size_bytes": f.stat().st_size,
+            })
+    bundle = _find_bundle(project_dir.name)
+    if bundle is not None:
+        entries.append({
+            "path": BUNDLE_NAME,
+            "type": "zip",
+            "size_bytes": bundle.stat().st_size,
+        })
+    return entries
+
+
+async def _read_graphs(project_dir: Path) -> dict:
+    graphs = {}
+    artifacts_dir = project_dir / "artifacts"
+    if not await FileSystemService.exists(artifacts_dir):
+        return graphs
+    for f in await FileSystemService.list_directory(artifacts_dir):
+        if f.name.endswith("_graph.json"):
+            try:
+                graphs[f.stem] = await FileSystemService.read_json(f)
+            except Exception:
+                pass
+    return graphs
+
+
 @router.get("/projects/{project_id}", dependencies=[Depends(RequirePermission(Permission.READ_WORKSPACE))])
 @handle_exceptions
 async def get_project(project_id: str):
+    """One project with everything the run views need: graphs, file list and artifacts."""
     data = await _get_project_data_from_disk(project_id)
     if not data:
         raise WorkspaceNotFoundError("Project not found in workspace")
+    project_dir = PathValidator.resolve_and_validate_path(
+        WORKSPACE_ROOT, PathValidator.validate_project_id(project_id), allow_hidden=True
+    )
+    graphs = await _read_graphs(project_dir)
+    data["graphs"] = graphs or None
+    data["workspace_files"] = await asyncio.to_thread(_list_workspace_files, project_dir)
+    data["artifact_files"] = await asyncio.to_thread(_list_artifact_files, project_dir)
     return api_response(data)
 
 from backend.app.security.auth import get_user_repository, Permission
@@ -612,19 +709,8 @@ async def get_project_code_fill(project_id: str):
 @handle_exceptions
 async def get_project_graphs(project_id: str):
     valid_id = PathValidator.validate_project_id(project_id)
-    artifacts_dir = PathValidator.resolve_and_validate_path(WORKSPACE_ROOT, f"{valid_id}/artifacts", allow_hidden=True)
-    if not await FileSystemService.exists(artifacts_dir):
-        return api_response({})
-        
-    graphs = {}
-    files = await FileSystemService.list_directory(artifacts_dir)
-    for f in files:
-        if f.name.endswith("_graph.json"):
-            try:
-                graphs[f.stem] = await FileSystemService.read_json(f)
-            except Exception:
-                pass
-    return api_response(graphs)
+    project_dir = PathValidator.resolve_and_validate_path(WORKSPACE_ROOT, valid_id, allow_hidden=True)
+    return api_response(await _read_graphs(project_dir))
 
 @router.get("/projects/{project_id}/workspace", dependencies=[Depends(RequirePermission(Permission.READ_WORKSPACE))])
 @handle_exceptions
@@ -656,8 +742,10 @@ async def download_artifact(project_id: str, artifact_name: str):
         valid_id = PathValidator.validate_project_id(project_id)
         valid_artifact = PathValidator.validate_artifact_name(artifact_name)
         
-        if valid_artifact == "deployment_bundle.zip":
-            file_path = PathValidator.resolve_and_validate_path(WORKSPACE_ROOT, f"{valid_id}/exports/{valid_artifact}")
+        if valid_artifact == BUNDLE_NAME:
+            file_path = _find_bundle(valid_id)
+            if file_path is None:
+                raise ArtifactNotFoundError("Artifact not found")
         else:
             file_path = PathValidator.resolve_and_validate_path(WORKSPACE_ROOT, f"{valid_id}/artifacts/{valid_artifact}")
             

@@ -1,6 +1,6 @@
-# Current Milestone
+# Milestones
 
-Status: complete — Milestone 41 (AI Code Fill of Placeholder Pages and Components).
+Status: complete — Milestone 42 (Full Review and Completion).
 
 ## Completed Milestones
 
@@ -55,27 +55,31 @@ Status: complete — Milestone 41 (AI Code Fill of Placeholder Pages and Compone
 - M39: Generated App Benchmark v2
 - M40: Repository Hygiene and Release Readiness
 - M41: AI code fill of placeholder pages and components
+- M42: Full review and completion
 
 ## Current Validation Baseline
 
 Engine (from repo root, Python 3.11 venv with `backend/requirements-dev.txt`):
 
 ```bash
+python scripts/quality_gate.py                  # every check CI runs, in order, offline
 python -m pytest -q genesis_engine/tests        # 48 tests
-(cd backend && python -m pytest -q)             # 15 platform backend tests
+(cd backend && python -m pytest -q)             # 31 platform backend tests
+python scripts/verify_contracts.py              # dashboard API calls match backend routes
 python scripts/validate_m35.py                  # needs backend on :8000
 python scripts/validate_m36.py
 python scripts/validate_m37.py
 python scripts/validate_m38.py                  # also runs the plan review vitest suite
 python scripts/validate_m41.py                  # starts its own backend and a local stand-in for OpenAI
+python scripts/benchmark.py                     # compile timing and output sizes
 python scripts/benchmark_genesis.py --frontend-build   # M39 benchmark, 4 specs
 ```
 
-Platform frontend (from `frontend/`): `npm run lint`, `npm run build`, `npm test`. The `src/lib` and `src/app/dashboard/lib` folders were never committed because of an old `lib/` ignore rule. M40 fixed the rule (`/lib/`), but the folders still have to be added from a machine that has them. Until then 20 of 24 test files fail and `npm run build` cannot resolve `@/lib`. `tests/plan-review.test.tsx` (16 tests) passes without them.
+Platform frontend (from `frontend/`): `npm run lint`, `npm run typecheck`, `npm test` (29 files, 300 tests), `npm run build` (21 routes). The Playwright end-to-end test is `npx playwright test` with `GENESIS_E2E_USER` and `GENESIS_E2E_PASSWORD` set and the backend and dashboard running.
 
-Expected baseline (M41): engine tests 48 pass; backend tests 15 pass; validate_m26 to validate_m38 and validate_m41 PASS; approve_plan_genesis, smoke_test_genesis --generate and benchmark_genesis --frontend-build PASS.
+Expected baseline (M42): engine tests 48 pass; backend tests 31 pass; contract check passes; dashboard lint, typecheck, 300 unit tests and build pass; validate_m35 to validate_m38 and validate_m41 PASS; benchmark.py PASS.
 
-CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to main: engine tests, backend tests, validate_m37 against a live backend, validate_m41 against a local stand-in for the model, frontend lint and the plan review tests. The full vitest suite and `npm run build` run only once `frontend/src/lib` is in the repository. CI never calls a paid model.
+CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to main: engine tests, backend tests, the contract check, validate_m37 against a live backend, validate_m41 against a local stand-in for the model, and the dashboard lint, typecheck, full unit test suite and production build. CI never calls a paid model.
 
 Build verification settings:
 - `GENESIS_VERIFY_BUILD=0` turns the checks off (manifest says UNVERIFIED)
@@ -83,21 +87,22 @@ Build verification settings:
 - `GENESIS_REPAIR_WITH_LLM=1` together with `OPENAI_API_KEY` enables the LLM repair agent (off by default, costs API credit)
 - `GENESIS_CODE_FILL=1` together with `OPENAI_API_KEY` turns on AI code fill for every run (off by default, costs API credit); `options.ai_code_fill` on approve-and-generate and the dashboard checkbox choose it per run
 
-Files changed in M41:
-- `genesis_engine/codefill/` (new): placeholder targets, safety checks, the fill step and the OpenAI agent
-- `genesis_engine/core/orchestrator.py`: fill after generation, verify, roll back if the fill broke the frontend checks, record `artifacts/code_fill.json`
-- `genesis_engine/models/outputs.py` (`PlanningReport.code_fill`), `genesis_engine/deployment/packager.py` (`AICodeFill` in plugin versions)
-- `backend/app/api/genesis_controller.py`: `options.ai_code_fill`, `code_fill` in the response, `GET /projects/{id}/code-fill`; `backend/app/services/compiler_service.py`
-- `backend/main.py` loads `backend/.env` without overriding the shell; `python-dotenv` added to `backend/requirements.txt`
-- Dashboard: `plan-review/CodeFillSummary.tsx` (new), checkbox in `PromptPlanner.tsx`, `planApi.ts`, `types.ts`, tests
-- `genesis_engine/tests/test_code_fill.py`, `scripts/validate_m41.py` (new); README, `.env.example`, CI
+Files changed in M42:
+- Dashboard libraries added: `frontend/src/lib/` (utils, config, auth, notifications, `genesis/` adapters, capabilities, status and view models) and `frontend/src/app/dashboard/lib/` (API client, token storage, data hooks)
+- Run pages: `runs/[runId]/workspace` and `runs/[runId]/artifacts` (linked from the run overview but missing before)
+- `components/notifications/` (new): Notification Center in the global rail
+- Planning report and artifacts components read the engine's real report shape and download with the sign-in token
+- `backend/app/api/genesis_controller.py`: project detail adds `graphs`, `workspace_files` and `artifact_files`; bundle served from `dist/`; `/parse` stub removed
+- `backend/app/services/compiler_service.py`: failed runs recorded in telemetry
+- `backend/tests/test_project_api.py`, `backend/tests/test_compiler_service.py` (new); dashboard tests for the libraries, hooks, run routes and notifications (new)
+- `scripts/verify_contracts.py`, `scripts/quality_gate.py`, `scripts/benchmark.py`, CI, `.gitignore`
+- `docs/ai/` renamed to `docs/project/`; testing, benchmark and adapter docs brought up to date
 
 ## Stopping Point
 
-M35 to M41 finish the planned scope: a prompt becomes a reviewed plan, the plan becomes a runnable full-stack app with its own tests, every build is verified before it is packaged, and a model can optionally write the placeholder pages and components.
+M35 to M41 finish the planned scope: a prompt becomes a reviewed plan, the plan becomes a runnable full-stack app with its own tests, every build is verified before it is packaged, and a model can optionally write the placeholder pages and components. M42 completes the dashboard: its libraries are in the repository, every run page exists, downloads work, the Notification Center is in place, and CI checks the whole dashboard.
 
 Possible next milestones, each to be agreed with the owner first:
-- Commit the missing `frontend/src/lib` folders and turn on the full frontend CI.
 - Sign-in for generated apps.
 - Relations between generated entities.
 - Placing generated components on their pages.

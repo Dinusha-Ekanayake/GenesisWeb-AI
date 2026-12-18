@@ -32,7 +32,7 @@ export function CompilerWorkspace() {
     setCompilationError(null);
     setActiveProjectId(spec.project_id);
     try {
-      const result = await GenesisAPI.runCompiler(spec);
+      const result = await GenesisAPI.runCompiler<CompilationResult>(spec);
       setCompilationResult(result);
     } catch (e: any) {
       const message = e.message || "Compilation failed";

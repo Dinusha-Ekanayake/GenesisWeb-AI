@@ -6,8 +6,7 @@ a machine-readable JSON benchmark report.
 
 Stages measured:
   - Planning & Validation (Rule Engine)
-  - Code Generation
-  - Packaging (ZIP + Hash)
+  - Generation, build checks and packaging (ZIP + hash)
   - Peak Memory (via tracemalloc)
   - Total Compilation Time
   - Artifact Size (workspace + zip)
@@ -34,30 +33,25 @@ ROOT_DIR = Path(__file__).parent.parent.resolve()
 sys.path.insert(0, str(ROOT_DIR))
 
 WORKSPACE_ROOT = ROOT_DIR / "workspace"
+DIST_ROOT = ROOT_DIR / "dist"
 BENCHMARK_PROJECT_ID = "__benchmark_run__"
 
 BENCHMARK_SPEC = {
     "project_id": BENCHMARK_PROJECT_ID,
-    "title": "Benchmark Project",
-    "description": "A performance benchmark project for the Genesis Engine.",
-    "architecture": {
-        "frontend": "react",
-        "backend": "fastapi",
-        "database": "postgres"
-    },
-    "features": ["auth", "crud"],
-    "api_schema": {
-        "endpoints": [
-            {"path": "/users", "method": "GET", "response": "UserList"},
-            {"path": "/users/{id}", "method": "GET", "response": "User"},
-            {"path": "/users", "method": "POST", "response": "User"},
-        ]
-    },
-    "data_models": {
-        "User": {
-            "fields": {"id": "uuid", "name": "string", "email": "string"}
+    "name": "Benchmark Project",
+    "description": "A small CRM used to measure Genesis Engine compile time and output size.",
+    "pages": ["Dashboard", "Customers", "Settings"],
+    "components": ["Navbar", "CustomerTable", "StatsCard"],
+    "entities": ["Customer"],
+    "entity_definitions": [
+        {
+            "name": "Customer",
+            "fields": [
+                {"name": "name", "type": "string"},
+                {"name": "email", "type": "string"},
+            ],
         }
-    }
+    ],
 }
 
 
@@ -116,57 +110,26 @@ def run_benchmark(output_path: str = None) -> dict:
         results["errors"].append(f"Planning stage failed: {e}")
         return _finalize(results, overall_start, tracemalloc, output_path)
 
-    # ── Stage 2: Code Generation ────────────────────────────────────────────
+    # ── Stage 2: Generation, build checks and packaging ──────────────────────
+    # The current pipeline runs generation, build verification and packaging
+    # together, so this stage times the whole run after planning.
     try:
-        from genesis_engine.rules.base import RuleContext
-        from genesis_engine.plugins.implementations.fastapi_plugin import FastApiPlugin
-        from genesis_engine.plugins.implementations.nextjs_plugin import NextJsPlugin
-
-        generation_plan = orchestrator.planning_engine.generation_builder.build(
-            f_graph, p_graph, c_graph, a_graph, db_graph, dep_graph, adr
-        )
-        rule_context = RuleContext(
-            feature_graph=f_graph,
-            page_graph=p_graph,
-            component_graph=c_graph,
-            api_graph=a_graph,
-            database_graph=db_graph,
-            dependency_graph=dep_graph,
-        )
-        orchestrator.generation_engine.register_plugin(FastApiPlugin())
-        orchestrator.generation_engine.register_plugin(NextJsPlugin())
-
         t0 = time.perf_counter()
-        orchestrator.generation_engine.execute(generation_plan, rule_context, BENCHMARK_PROJECT_ID)
-        results["stages"]["code_generation"] = {
+        orchestrator.run_full_pipeline(spec, code_fill=False)
+        results["stages"]["generation_and_packaging"] = {
             "duration_s": round(time.perf_counter() - t0, 4),
         }
+        manifest_path = DIST_ROOT / BENCHMARK_PROJECT_ID / "deployment_manifest.json"
+        if manifest_path.exists():
+            manifest = json.loads(manifest_path.read_text())
+            results["stages"]["generation_and_packaging"]["deployment_hash"] = manifest.get("deployment_hash")
     except Exception as e:
         results["errors"].append(f"Generation stage failed: {e}")
         return _finalize(results, overall_start, tracemalloc, output_path)
 
-    # ── Stage 3: Packaging ──────────────────────────────────────────────────
-    try:
-        from genesis_engine.utils.hash_utils import compute_deterministic_workspace_hash
-
-        post_gen_hash = compute_deterministic_workspace_hash(project_dir)
-        report.workspace_hash = post_gen_hash
-
-        t0 = time.perf_counter()
-        manifest = orchestrator.build_orchestrator.execute_build(
-            BENCHMARK_PROJECT_ID, report.model_dump(mode="json")
-        )
-        results["stages"]["packaging"] = {
-            "duration_s": round(time.perf_counter() - t0, 4),
-            "deployment_hash": manifest.deployment_hash,
-        }
-    except Exception as e:
-        results["errors"].append(f"Packaging stage failed: {e}")
-        return _finalize(results, overall_start, tracemalloc, output_path)
-
     # ── Artifact Sizes ──────────────────────────────────────────────────────
     workspace_size = get_dir_size_bytes(project_dir)
-    zip_path = project_dir / "exports" / "deployment_bundle.zip"
+    zip_path = DIST_ROOT / BENCHMARK_PROJECT_ID / "deployment_bundle.zip"
     zip_size = zip_path.stat().st_size if zip_path.exists() else 0
 
     results["artifacts"] = {

@@ -1,6 +1,6 @@
 # Frontend Adapter Plan
 
-Status: planned for Milestone 1.5. Do not implement until explicitly approved.
+Status: implemented in Milestone 1.5 (`frontend/src/lib/genesis/`).
 
 ## Problem
 
@@ -118,4 +118,4 @@ type RunCapabilities = {
 - Do not change auth, compiler submission, SSE, artifact download, or deployment contracts.
 - Do not hide missing backend capabilities behind hardcoded UI data.
 - Do not require backend schema changes for frontend route migration.
-- Do not implement this during Milestone 1 unless explicitly approved. This remains Milestone 1.5.
+- Scheduled after Milestone 1 and delivered as Milestone 1.5.

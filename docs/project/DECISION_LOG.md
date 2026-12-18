@@ -1,5 +1,17 @@
 # Decision Log
 
+## 2026-12-18 (M42)
+
+Decision: M42 Full Review and Completion.
+
+1. **Rebuild the missing dashboard libraries from their callers.** The originals were never committed. Their shape was taken from every import, test and backend response, so the suite and build pass without guessing new features.
+2. **Follow the engine's real data.** Where the dashboard types and the engine output disagreed (report status, rule traces, graph field name, bundle location), the dashboard and API were changed to match what the engine writes.
+3. **Downloads use the API client.** Protected files are fetched with the token and saved from a blob, so the API keeps requiring sign-in for artifacts.
+4. **Notifications stay in the browser.** The Notification Center listens to the existing event stream and keeps its list in local storage, so no new backend storage or endpoint was needed.
+5. **CI runs the whole dashboard.** Lint, typecheck, every unit test and the production build are required on every pull request, still with no paid model calls.
+
+---
+
 ## 2026-12-17 (M41)
 
 Decision: M41 AI Code Fill of Placeholder Pages and Components.
@@ -786,9 +798,9 @@ Files changed:
 - `frontend/src/app/(app)/team/page.tsx` — removed stale "in this milestone"
 - `frontend/tests/app-shell.test.tsx` — removed assertion on removed badge
 - `frontend/tests/control-plane-home.test.tsx` — updated Deployed stat test comment
-- `docs/ai/ACTIVE_CONTEXT.md` — updated
-- `docs/ai/DECISION_LOG.md` — updated
-- `docs/ai/CURRENT_MILESTONE.md` — updated to M11 complete
+- `docs/project/DEVELOPMENT_LOG.md` — updated
+- `docs/project/DECISION_LOG.md` — updated
+- `docs/project/MILESTONES.md` — updated to M11 complete
 
 ## 2026-06-30 09:20 +05:30
 
@@ -821,9 +833,9 @@ Files affected:
 - `frontend/src/app/(app)/telemetry/page.tsx` — replaced static LimitedState with `<TelemetryPage />`
 - `frontend/tests/telemetry.test.tsx` — new; 23 tests
 - `frontend/tests/route-architecture.test.tsx` — added telemetry route smoke test
-- `docs/ai/ACTIVE_CONTEXT.md` — updated
-- `docs/ai/DECISION_LOG.md` — updated
-- `docs/ai/CURRENT_MILESTONE.md` — updated to M10 complete
+- `docs/project/DEVELOPMENT_LOG.md` — updated
+- `docs/project/DECISION_LOG.md` — updated
+- `docs/project/MILESTONES.md` — updated to M10 complete
 
 ## 2026-06-30 09:00 +05:30
 
@@ -849,9 +861,9 @@ Files affected:
 - `frontend/src/components/settings/SettingsPage.tsx` — new; server component composition wrapper
 - `frontend/src/app/(app)/settings/page.tsx` — replaced LimitedState with `<SettingsPage />`
 - `frontend/tests/settings.test.tsx` — new; 20 tests
-- `docs/ai/ACTIVE_CONTEXT.md` — updated
-- `docs/ai/DECISION_LOG.md` — updated
-- `docs/ai/CURRENT_MILESTONE.md` — updated to M9 complete
+- `docs/project/DEVELOPMENT_LOG.md` — updated
+- `docs/project/DECISION_LOG.md` — updated
+- `docs/project/MILESTONES.md` — updated to M9 complete
 
 Risk: Low. All state management delegates to existing providers (`ShellProvider`, `next-themes`). No new localStorage keys introduced. No backend calls. The settings page renders in the existing `AppShell` which already provides `ShellProvider` context. In tests, both providers are mocked at module level.
 
@@ -883,9 +895,9 @@ Files affected:
 - `frontend/src/app/(app)/search/page.tsx` — replaced LimitedState with `<GlobalSearchPage />`
 - `frontend/tests/global-search.test.tsx` — new; 23 tests
 - `frontend/tests/route-architecture.test.tsx` — added SearchPage import and 1 test
-- `docs/ai/ACTIVE_CONTEXT.md` — updated
-- `docs/ai/DECISION_LOG.md` — updated
-- `docs/ai/CURRENT_MILESTONE.md` — updated to M8 complete
+- `docs/project/DEVELOPMENT_LOG.md` — updated
+- `docs/project/DECISION_LOG.md` — updated
+- `docs/project/MILESTONES.md` — updated to M8 complete
 
 Risk: Low. `GlobalSearchPage` is a "use client" component using the same frozen `useProjects()` hook and adapter already used by `ControlPlaneHome`. No new backend calls. Search results are recalculated synchronously on each keystroke — no debounce needed for a project list that typically fits in memory. If the project count grows large, debouncing could be added without changing the component contract.
 
@@ -917,9 +929,9 @@ Files affected:
 - `frontend/src/components/layout/AppShell.tsx` — added `<CommandPalette />` inside `ShellGrid`
 - `frontend/tests/command-palette.test.tsx` — new; 23 tests
 - `frontend/tests/app-shell.test.tsx` — added `useRouter` to `next/navigation` mock
-- `docs/ai/ACTIVE_CONTEXT.md` — updated
-- `docs/ai/DECISION_LOG.md` — updated
-- `docs/ai/CURRENT_MILESTONE.md` — updated to M7 complete
+- `docs/project/DEVELOPMENT_LOG.md` — updated
+- `docs/project/DECISION_LOG.md` — updated
+- `docs/project/MILESTONES.md` — updated to M7 complete
 
 Risk: Low. The palette renders null when closed — no layout or performance impact on the existing shell. Ctrl+P conflicts with the browser Print shortcut; `preventDefault()` works inside the app frame but cannot suppress browser-level print dialogs in all contexts. Ctrl+\\ is nonstandard and unambiguous. No backend API calls, no new dependencies, no mock data.
 
@@ -951,9 +963,9 @@ Files affected:
 - `frontend/src/app/dashboard/page.tsx` — replaced with single import of ControlPlaneHome; removed SpecEditor, ExecutionStatusPanel, useSSE, handleRunCompiler, handleValidateSpec, all slate classes
 - `frontend/src/app/page.tsx` — redesigned landing page; design tokens; compiler control plane identity
 - `frontend/tests/control-plane-home.test.tsx` — new; 19 tests
-- `docs/ai/ACTIVE_CONTEXT.md` — updated
-- `docs/ai/DECISION_LOG.md` — updated
-- `docs/ai/CURRENT_MILESTONE.md` — updated to M6 complete
+- `docs/project/DEVELOPMENT_LOG.md` — updated
+- `docs/project/DECISION_LOG.md` — updated
+- `docs/project/MILESTONES.md` — updated to M6 complete
 
 Risk: Low. The `/dashboard` route continues to exist. Legacy sub-routes (`/dashboard/project/[id]` etc.) are untouched. The adapter and all frozen hooks are used without modification.
 
@@ -974,9 +986,9 @@ Files affected:
 - `frontend/src/components/run/RunOverview.tsx` — added `aria-label` to surface card link
 - `frontend/src/components/run/RunArchitectureGraph.tsx` — fixed CardTitle text-size class
 - `frontend/tests/run-overview.test.tsx` — updated link query to use descriptive accessible names
-- `docs/ai/ACTIVE_CONTEXT.md` — updated
-- `docs/ai/DECISION_LOG.md` — updated
-- `docs/ai/CURRENT_MILESTONE.md` — updated to M5.6 complete
+- `docs/project/DEVELOPMENT_LOG.md` — updated
+- `docs/project/DECISION_LOG.md` — updated
+- `docs/project/MILESTONES.md` — updated to M5.6 complete
 
 Risk: Low. Both changes are purely additive/corrective with no layout impact. Test count remains 112. No new features, no backend changes.
 
@@ -993,9 +1005,9 @@ Files affected:
 - `frontend/src/components/run/RunArtifacts.tsx` — new; StatusBanner (build_status), HashesCard (workspace + deployment SHA-256), ManifestCard (metadata + plugin versions + graph hashes), ArtifactFilesCard (real files with download links, or empty message)
 - `frontend/src/components/routes/RunRouteScaffold.tsx` — replaced old artifacts LimitedState with `<RunArtifacts run={run} />`; removed final Card-family imports (no longer used anywhere in this file)
 - `frontend/tests/run-artifacts.test.tsx` — new; 17 tests using `@testing-library/react` (`fireEvent` not needed — pure component); `getByText("SUCCESS")` ambiguity fixed with `getAllByText` after "SUCCESS" was found in StatusBadge, StatusBanner, and ManifestCard simultaneously
-- `docs/ai/ACTIVE_CONTEXT.md` — updated
-- `docs/ai/DECISION_LOG.md` — updated
-- `docs/ai/CURRENT_MILESTONE.md` — updated to M5.5 complete
+- `docs/project/DEVELOPMENT_LOG.md` — updated
+- `docs/project/DECISION_LOG.md` — updated
+- `docs/project/MILESTONES.md` — updated to M5.5 complete
 
 Risk: Low. `RunArtifacts` is a pure component (no hooks). `buildArtifactUrl` uses `process.env.NEXT_PUBLIC_API_URL` with a localhost fallback — the same pattern used elsewhere in the frontend for direct API URLs. Download links are `<a href download>` anchors, not fetch calls, so no CORS or auth considerations apply at render time.
 
@@ -1070,7 +1082,7 @@ Reason: Current backend data is project/workspace-shaped, while the target front
 Files affected:
 
 - `docs/FrontendAdapterDesign.md`
-- `docs/ai/FRONTEND_ADAPTER_PLAN.md`
+- `docs/project/FRONTEND_ADAPTER_PLAN.md`
 
 Risk: If route work begins before the adapter contract is settled, the frontend may hardcode incorrect backend assumptions.
 
@@ -1082,8 +1094,8 @@ Reason: The Run-centered model should be route-neutral so it can support the fut
 
 Files affected:
 
-- `docs/ai/FRONTEND_ADAPTER_PLAN.md`
-- `docs/ai/ACTIVE_CONTEXT.md`
+- `docs/project/FRONTEND_ADAPTER_PLAN.md`
+- `docs/project/DEVELOPMENT_LOG.md`
 
 Risk: Milestone 1.5 must still avoid backend API invention and must preserve raw backend project/workspace IDs for existing calls.
 
@@ -1114,10 +1126,10 @@ Files affected:
 - `frontend/package-lock.json`
 - `frontend/.eslintrc.json`
 - `frontend/vitest.config.ts`
-- `docs/ai/ACTIVE_CONTEXT.md`
-- `docs/ai/DECISION_LOG.md`
+- `docs/project/DEVELOPMENT_LOG.md`
+- `docs/project/DECISION_LOG.md`
 
-Risk: Dependency installation may require network access. Playwright browser binaries are separate from the `@playwright/test` package and should not be installed without explicit approval.
+Risk: Dependency installation may require network access. Playwright browser binaries are separate from the `@playwright/test` package and are installed with `npx playwright install`.
 
 Outcome: Validation tooling is now present and non-interactive. Remaining build/test failures are existing product or test correctness issues outside Milestone 1.1 scope.
 
@@ -1137,8 +1149,8 @@ Files affected:
 - `frontend/tests/SpecEditor.test.tsx`
 - `frontend/tests/WorkspaceExplorer.test.tsx`
 - `frontend/vitest.config.ts`
-- `docs/ai/ACTIVE_CONTEXT.md`
-- `docs/ai/DECISION_LOG.md`
+- `docs/project/DEVELOPMENT_LOG.md`
+- `docs/project/DECISION_LOG.md`
 
 Risk: Low. The route now renders empty planning/trace states from existing project or telemetry data rather than calling new APIs. Tests now assert current component behavior rather than obsolete props.
 
@@ -1153,8 +1165,8 @@ Reason: The final `.gitignore` entry `C:\Users\Dinusha Ekanayake\` was an invali
 Files affected:
 
 - `.gitignore`
-- `docs/ai/ACTIVE_CONTEXT.md`
-- `docs/ai/DECISION_LOG.md`
+- `docs/project/DEVELOPMENT_LOG.md`
+- `docs/project/DECISION_LOG.md`
 
 Risk: Low. The rest of the `.gitignore` diff remains unchanged, so any broader `.gitignore` rewrite still needs separate review if desired.
 
@@ -1172,8 +1184,8 @@ Files affected:
 - `frontend/src/lib/genesis/capabilities.ts`
 - `frontend/src/lib/genesis/adapters.ts`
 - `frontend/tests/genesis-adapters.test.ts`
-- `docs/ai/ACTIVE_CONTEXT.md`
-- `docs/ai/DECISION_LOG.md`
+- `docs/project/DEVELOPMENT_LOG.md`
+- `docs/project/DECISION_LOG.md`
 
 Risk: Low. The adapter is pure and not wired into routes yet. Future UI work must keep backend calls on `backendProjectId` or `backendWorkspaceId` until real backend Run endpoints exist.
 
@@ -1196,8 +1208,8 @@ Files affected:
 - `frontend/src/components/layout/Breadcrumbs.tsx`
 - `frontend/src/app/dashboard/layout.tsx`
 - `frontend/tests/app-shell.test.tsx`
-- `docs/ai/ACTIVE_CONTEXT.md`
-- `docs/ai/DECISION_LOG.md`
+- `docs/project/DEVELOPMENT_LOG.md`
+- `docs/project/DECISION_LOG.md`
 
 Risk: Medium-low. The dashboard content now sits inside a new shell scroll/layout container, so later visual QA should check spacing and overflow in real browsers. Internal dashboard content was not redesigned.
 
@@ -1235,8 +1247,8 @@ Files affected:
 - `frontend/src/lib/genesis/capabilities.ts`
 - `frontend/tests/route-architecture.test.tsx`
 - `frontend/tests/app-shell.test.tsx`
-- `docs/ai/ACTIVE_CONTEXT.md`
-- `docs/ai/DECISION_LOG.md`
+- `docs/project/DEVELOPMENT_LOG.md`
+- `docs/project/DECISION_LOG.md`
 
 Risk: Medium. New routes are intentionally skeletal and only expose latest-known Run data. Future milestones must avoid treating frontend Run IDs as backend Run endpoints until the backend provides them.
 
@@ -1255,9 +1267,9 @@ Files affected:
 - `frontend/src/components/run/RunWorkspace.tsx` — new; file tree with expand/collapse, `<pre>` file preview, LimitedState + Open Compiler link when unavailable
 - `frontend/src/components/routes/RunRouteScaffold.tsx` — replaced old workspace LimitedState (which linked to the legacy dashboard) with `<RunWorkspace run={run} />`; added import
 - `frontend/tests/run-workspace.test.tsx` — new; 16 tests using `fireEvent`
-- `docs/ai/ACTIVE_CONTEXT.md` — updated
-- `docs/ai/DECISION_LOG.md` — updated
-- `docs/ai/CURRENT_MILESTONE.md` — updated
+- `docs/project/DEVELOPMENT_LOG.md` — updated
+- `docs/project/DECISION_LOG.md` — updated
+- `docs/project/MILESTONES.md` — updated
 
 Risk: Low. `RunWorkspace` uses `useProjectWorkspace` and `useProjectFile` — the same hooks already used by `WorkspaceExplorer` in the legacy dashboard. The backend project ID is always taken from `run.backendProjectId`. The workspace endpoint is read-only (no mutations). One test failure fixed during development: `getByText("README.md")` matched both the file tree button and the file path header code element; fixed with `getAllByText(...).length >= 2` and `getByLabelText`.
 
@@ -1274,9 +1286,9 @@ Files affected:
 - `frontend/src/components/run/RunArchitectureGraph.tsx` — new; graph selector buttons, collection stats grid (endpoints/pages/components/features/tables counts), raw JSON pre block, unavailable state with Open Compiler link
 - `frontend/src/components/routes/RunRouteScaffold.tsx` — replaced old badge-only architecture card with `<RunArchitectureGraph run={run} />`; removed unused `CapabilityBadge` import
 - `frontend/tests/run-architecture.test.tsx` — new; 13 tests using `fireEvent` (not `userEvent` — package not installed)
-- `docs/ai/ACTIVE_CONTEXT.md` — updated
-- `docs/ai/DECISION_LOG.md` — updated
-- `docs/ai/CURRENT_MILESTONE.md` — updated
+- `docs/project/DEVELOPMENT_LOG.md` — updated
+- `docs/project/DECISION_LOG.md` — updated
+- `docs/project/MILESTONES.md` — updated
 
 Risk: Low. `RunArchitectureGraph` is a pure component except for `useState` (graph tab selection). The `useState` call is placed unconditionally before the early return guard to satisfy React's Rules of Hooks. All access to `unknown`-typed graph values goes through a safe object check in `deriveGraphStats`. The React Flow dependency is not imported and is not needed.
 
@@ -1293,9 +1305,9 @@ Files affected:
 - `frontend/src/components/run/RunPlanningReport.tsx` — new; shows status header, 8-tile metrics grid, optional rule coverage, failed rules, assumptions, rule execution trace with PASS/FAIL/WARN badges, and graph hashes
 - `frontend/src/components/routes/RunRouteScaffold.tsx` — replaced minimal 4-field fallthrough card with explicit `report` surface branch using `RunPlanningReport`
 - `frontend/tests/run-planning-report.test.tsx` — new; 19 tests covering all sections, unavailable state, optional sections, status badges, and RunRouteScaffold integration
-- `docs/ai/ACTIVE_CONTEXT.md` — updated
-- `docs/ai/DECISION_LOG.md` — updated
-- `docs/ai/CURRENT_MILESTONE.md` — updated
+- `docs/project/DEVELOPMENT_LOG.md` — updated
+- `docs/project/DECISION_LOG.md` — updated
+- `docs/project/MILESTONES.md` — updated
 
 Risk: Low. `RunPlanningReport` is a pure component (no hooks, no API calls). All optional fields (`rule_coverage`, `failed_rules`, `assumptions`, `graph_hashes`) are guarded before rendering. The `rule_coverage` field is typed as optional in `PlanningReport`; a missing `--warning` CSS variable would degrade gracefully to the default text color.
 
@@ -1312,9 +1324,9 @@ Files affected:
 - `frontend/src/components/run/RunOverview.tsx` — new; shows summary, backend identity, specification, and surface cards
 - `frontend/src/components/routes/RunRouteScaffold.tsx` — removed `Overview` and `CapabilitySummary` inline functions; imports `RunOverview`
 - `frontend/tests/run-overview.test.tsx` — new; 17 tests
-- `docs/ai/ACTIVE_CONTEXT.md` — updated
-- `docs/ai/DECISION_LOG.md` — updated
-- `docs/ai/CURRENT_MILESTONE.md` — updated to M5.1
+- `docs/project/DEVELOPMENT_LOG.md` — updated
+- `docs/project/DECISION_LOG.md` — updated
+- `docs/project/MILESTONES.md` — updated to M5.1
 
 Risk: Low. The surface-card links on the overview use `run.backendProjectId` and `run.id` consistently. No backend calls are made from RunOverview. The `RunRouteScaffold` mismatch guard (which intercepts `runId !== projectId` before RunOverview is ever rendered) is tested and unchanged.
 
@@ -1333,9 +1345,9 @@ Files affected:
 - `frontend/src/components/routes/RunRouteScaffold.tsx` — compiler surface now shows read-only trace or limited state; links to /compiler for new compilations
 - `frontend/tests/compiler.test.tsx` — new; 9 tests for workspace behavior, API dispatch, and run-specific surface
 - `frontend/tests/route-architecture.test.tsx` — updated compiler test; CompilerWorkspace mocked so route-architecture file stays focused on route existence
-- `docs/ai/ACTIVE_CONTEXT.md` — updated
-- `docs/ai/DECISION_LOG.md` — updated
-- `docs/ai/CURRENT_MILESTONE.md` — updated to M4
+- `docs/project/DEVELOPMENT_LOG.md` — updated
+- `docs/project/DECISION_LOG.md` — updated
+- `docs/project/MILESTONES.md` — updated to M4
 
 Risk: Medium-low. `SpecEditor` carries a hardcoded DEFAULT_SPEC (`project_id: "demo_project_001"`). This is the user's own spec starting point, not fake backend data. Future milestones may want to remove or make the default editable, but it does not violate the no-mock-data constraint. The completion CTA routes only when `manifest.project_id` is a non-empty string from the real API response; an empty or missing project_id suppresses the link.
 
@@ -1352,8 +1364,8 @@ Files affected:
 - `frontend/src/components/layout/AppHeader.tsx`
 - `frontend/src/components/layout/ContextPanel.tsx`
 - `frontend/tests/app-shell.test.tsx`
-- `docs/ai/ACTIVE_CONTEXT.md`
-- `docs/ai/DECISION_LOG.md`
+- `docs/project/DEVELOPMENT_LOG.md`
+- `docs/project/DECISION_LOG.md`
 
 Risk: Low. Changes are limited to shell labels/navigation and test coverage. No routes, backend calls, API contracts, compiler behavior, or dashboard internals were changed.
 

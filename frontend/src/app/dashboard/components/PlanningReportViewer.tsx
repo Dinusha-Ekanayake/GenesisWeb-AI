@@ -2,6 +2,7 @@
 
 import { PlanningReport } from "../types/genesis";
 import { CheckCircle2, AlertCircle, XCircle } from "lucide-react";
+import { describeFailedRule, isRuleValidationPassing } from "@/lib/genesis/status";
 
 interface PlanningReportViewerProps {
   report?: PlanningReport | null;
@@ -16,7 +17,7 @@ export default function PlanningReportViewer({ report }: PlanningReportViewerPro
     );
   }
 
-  const isSuccess = report.rule_validation_status === "SUCCESS";
+  const isSuccess = isRuleValidationPassing(report.rule_validation_status);
 
   return (
     <div className="space-y-6">
@@ -62,7 +63,7 @@ export default function PlanningReportViewer({ report }: PlanningReportViewerPro
           <ul className="list-disc pl-6 space-y-2">
             {report.failed_rules.map((rule, idx) => (
               <li key={idx} className="text-sm text-slate-700 dark:text-slate-300 font-mono bg-slate-50 dark:bg-slate-950 p-2 rounded border border-slate-100 dark:border-slate-800">
-                {rule}
+                {describeFailedRule(rule)}
               </li>
             ))}
           </ul>

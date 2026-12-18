@@ -6,12 +6,21 @@ import type { DeploymentManifest } from "@/app/dashboard/types/genesis";
 import type { ArtifactFileViewModel, RunViewModel } from "@/lib/genesis/view-models";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LimitedState } from "@/components/routes/RouteScaffold";
+import { artifactUrl, downloadArtifact } from "@/app/dashboard/lib/genesis-api";
+import { toast } from "sonner";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function buildArtifactUrl(file: ArtifactFileViewModel): string {
-  const base = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000/api/v1";
-  return `${base}/genesis/projects/${file.backendProjectId}/artifacts/${encodeURIComponent(file.name)}`;
+  return artifactUrl(file.backendProjectId, file.name);
+}
+
+function handleDownload(event: React.MouseEvent<HTMLAnchorElement>, file: ArtifactFileViewModel) {
+  // The artifact endpoint needs the bearer token, which a plain link cannot send.
+  event.preventDefault();
+  downloadArtifact(file.backendProjectId, file.name).catch((error: Error) => {
+    toast.error(`Could not download ${file.name}: ${error.message}`);
+  });
 }
 
 function formatBytes(bytes: number): string {
@@ -202,6 +211,7 @@ function ArtifactFilesCard({ files }: { files: ArtifactFileViewModel[] }) {
               <a
                 href={buildArtifactUrl(file)}
                 download={file.name}
+                onClick={(event) => handleDownload(event, file)}
                 aria-label={`Download ${file.name}`}
                 className="shrink-0 rounded border border-border bg-surface-base p-1.5 text-[color:var(--text-secondary)] hover:bg-accent hover:text-accent-foreground"
               >

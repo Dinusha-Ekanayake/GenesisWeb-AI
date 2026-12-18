@@ -3,7 +3,7 @@
 Run on 2026-12-16 after Milestones 35 to 38, with
 `python scripts/benchmark_genesis.py --frontend-build`. Raw numbers are in
 [`benchmarks/generated_app_benchmark_v2.json`](benchmarks/generated_app_benchmark_v2.json).
-The M18 baseline is described in `docs/ai/ACTIVE_CONTEXT.md` (Milestone 18).
+The M18 baseline is described in `docs/project/DEVELOPMENT_LOG.md` (Milestone 18).
 
 ## Specs
 

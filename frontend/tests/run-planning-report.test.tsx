@@ -321,3 +321,30 @@ describe("RunRouteScaffold report surface", () => {
     expect(screen.queryByText("Rule Engine")).not.toBeInTheDocument();
   });
 });
+
+// ── Engine-shaped report (what the planning engine writes today) ─────────────
+
+describe("RunPlanningReport with the engine's report shape", () => {
+  const ENGINE_REPORT: PlanningReport = {
+    ...PLANNING_REPORT,
+    rule_validation_status: "PASS",
+    failed_rules: [
+      { rule_id: "API_002", severity: "ERROR", message: "Endpoint has no entity", affected_nodes: ["GET /x"] },
+    ],
+    rule_trace: [
+      { rule_id: "PAGE_001", status: "INFO", affected_nodes: [], execution_time_ms: 2 },
+      { rule_id: "API_002", status: "ERROR", affected_nodes: ["GET /x"], execution_time_ms: 1 },
+    ],
+    rule_coverage: { missing_graph_rules: ["DataGraph"], untriggered_rules: [] },
+  };
+
+  it("shows PASS as passing, maps severities and lists coverage gaps", () => {
+    render(<RunPlanningReport run={{ ...RUN_WITH_REPORT, planningReport: ENGINE_REPORT }} />);
+
+    expect(screen.getAllByText("PAGE_001").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("FAIL").length).toBeGreaterThan(0);
+    expect(screen.getByText("API_002: Endpoint has no entity (GET /x)")).toBeInTheDocument();
+    expect(screen.getByText("Graphs with no rule: DataGraph")).toBeInTheDocument();
+    expect(screen.queryByText("API Coverage")).not.toBeInTheDocument();
+  });
+});

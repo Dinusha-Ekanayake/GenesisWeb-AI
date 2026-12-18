@@ -1,6 +1,6 @@
 # Genesis Frontend Adapter Design
 
-Status: planned for Milestone 1.5. Do not implement during Milestone 1.
+Status: implemented in Milestone 1.5 (`frontend/src/lib/genesis/`).
 
 ## Problem
 

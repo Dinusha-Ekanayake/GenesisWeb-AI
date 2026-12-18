@@ -24,7 +24,24 @@ class CompilerService:
         code_fill=True asks for AI code fill of placeholder files (needs OPENAI_API_KEY,
         costs API credit); None leaves it to the GENESIS_CODE_FILL setting.
         """
-        return await asyncio.to_thread(self._orchestrator.run_full_pipeline, spec, False, code_fill)
+        try:
+            return await asyncio.to_thread(self._orchestrator.run_full_pipeline, spec, False, code_fill)
+        except Exception as error:
+            # Record the failure so the run shows as failed and live listeners
+            # (the dashboard notification center) hear about it.
+            self._record_failure(spec.project_id, error)
+            raise
+
+    def _record_failure(self, project_id: str, error: Exception) -> None:
+        try:
+            self._orchestrator.telemetry.log_execution_trace(project_id, {
+                "phase": "pipeline",
+                "status": "failed",
+                "error": str(error)[:500] or error.__class__.__name__,
+            })
+        except Exception:
+            # Telemetry must never hide the original error.
+            pass
 
     async def run_deploy(self, project_id: str, planning_report: dict):
         """Execute the deployment packaging pipeline asynchronously."""
