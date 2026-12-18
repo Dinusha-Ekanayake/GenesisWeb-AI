@@ -35,6 +35,7 @@ def build_steps(include_e2e: bool) -> list:
         ("Engine tests", [py, "-m", "pytest", "-q", "genesis_engine/tests"], ROOT_DIR),
         ("Backend tests", [py, "-m", "pytest", "-q"], BACKEND_DIR),
         ("Contract verification", [py, "scripts/verify_contracts.py"], ROOT_DIR),
+        ("Determinism check", [py, "scripts/test_determinism.py"], ROOT_DIR),
         ("Frontend lint", npm("run", "lint"), FRONTEND_DIR),
         ("Frontend type check", npm("run", "typecheck"), FRONTEND_DIR),
         ("Frontend unit tests", npm("test"), FRONTEND_DIR),

@@ -56,7 +56,7 @@ entities in the spec, or in a plan approved from the dashboard.
 
 ## What still holds the score back
 
-- Page and component bodies come from templates; the description is not used. This is the old roadmap's "LLM-assisted code fill" step. It needs a paid model API, so it was left out of this round.
+- Page and component bodies come from templates; the description is not used. This is the old roadmap's "LLM-assisted code fill" step. It needs a paid model API, so it was left out of this round. Milestone 41 has since added it as an optional step (AI code fill, off by default); this benchmark measures the deterministic output only.
 - No authentication or relations between entities in generated apps.
 - Components are generated but not placed on pages.
 

@@ -14,6 +14,16 @@ prompt ──▶ proposed plan ──▶ you review and edit ──▶ generate 
              blueprints)                                              tsx, npm)     manifest)
 ```
 
+## Features
+
+- **Prompt to plan:** describe an app in plain language and get an editable plan of pages, components and data entities, from a language model or, with no API key, from built-in blueprints.
+- **Plan review:** change anything in the plan before a single file is written; nothing is generated until you approve it.
+- **Deterministic compiler:** six planning graphs, rule checks with an integrity score, and generators that give byte-identical output for the same plan.
+- **Verified builds:** every generated app is compiled and its own test suite run before it is packaged.
+- **Optional AI code fill:** a model can write the placeholder pages and components, with unsafe code rejected and an automatic roll-back if the build breaks.
+- **Dashboard:** live run status, planning reports, interactive architecture graphs, a file browser, artifact downloads, notifications and a command palette.
+- **Secure API:** JWT sign-in with role-based permissions and path validation on every file access.
+
 ## What it generates
 
 For each approved plan the engine writes a project with:
@@ -83,15 +93,34 @@ These accounts are for local use only. Set `SECRET_KEY` and
 
 In the dashboard, open **Compiler** and choose **Or start from a prompt and review the plan first**. Describe the app,
 review and edit the proposed pages, components and data entities, then
-approve. The run page shows the build status and the verification checks, and
-links to the planning report, architecture graphs, workspace files and the
-artifacts page, where you can download the bundle.
+approve. The result shows the build status and the verification checks, and
+the run's pages link to the planning report, architecture graphs, workspace
+files and the artifacts page, where you can download the bundle. The
+[Dashboard guide](docs/DashboardGuide.md) covers every screen.
 
-From the command line:
+Through the API (with the backend running):
 
 ```bash
-python scripts/smoke_test_genesis.py --generate
+TOKEN=$(curl -s -X POST http://127.0.0.1:8000/api/v1/auth/token \
+  -d "username=developer&password=devpassword" | python -c "import sys, json; print(json.load(sys.stdin)['access_token'])")
+
+curl -s -X POST http://127.0.0.1:8000/api/v1/genesis/propose \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"prompt": "A small CRM to track customers and deals"}'
 ```
+
+Send the returned plan (`data.plan`), edited if you like, to `POST /genesis/approve-and-generate` with
+`"approval": {"approved": true}`. Every route is described in the
+[API reference](docs/API.md).
+
+Without the API, from the repository root:
+
+```bash
+python -m genesis_engine.cli.main run path/to/spec.json
+```
+
+See the [Genesis Engine README](genesis_engine/README.md) for the
+specification format and for calling the engine from Python.
 
 ### Docker
 
@@ -101,12 +130,15 @@ docker compose up --build
 ```
 
 This starts Postgres, the backend on port 8000 and the dashboard on port 3000.
-Generated projects are kept in the `genesis_workspace` volume.
+Generated projects are kept in the `genesis_workspace` volume and their
+bundles in `genesis_dist`. Production advice (HTTPS, proxies, backups) is in
+[Deployment](docs/Deployment.md).
 
 ## Configuration
 
-All settings are environment variables; see [.env.example](.env.example).
-The ones you are most likely to change:
+All settings are environment variables; see [.env.example](.env.example) and
+the full list in [Configuration](docs/Configuration.md). The ones you are most
+likely to change:
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -124,7 +156,7 @@ model-based feature is off unless you turn it on.
 
 ## Tests
 
-Run every check CI runs, in the same order, offline (no paid API calls):
+Run the main checks in the order CI runs them, offline (no paid API calls):
 
 ```bash
 python scripts/quality_gate.py
@@ -143,6 +175,9 @@ cd backend && python -m pytest -q
 # Dashboard API calls match real backend routes
 python scripts/verify_contracts.py
 
+# Two compiles of one spec give identical files and bundle
+python scripts/test_determinism.py
+
 # Dashboard
 cd frontend && npm run lint && npm run typecheck && npx vitest run && npm run build
 
@@ -151,25 +186,42 @@ python scripts/validate_m38.py
 
 # AI code fill against a local stand-in for OpenAI (starts its own backend, no paid calls)
 python scripts/validate_m41.py
+
+# Generated app benchmark, including a production build of each frontend (slow)
 python scripts/benchmark_genesis.py --frontend-build
 ```
 
-GitHub Actions runs the engine and backend tests, the contract check, the
-end-to-end generation and AI code fill checks, and the dashboard lint,
-typecheck, unit tests and production build on every pull request.
+GitHub Actions runs the engine and backend tests, the contract and
+determinism checks, the end-to-end generation and AI code fill checks, and the
+dashboard lint, typecheck, unit tests and production build on every pull
+request. The [Testing guide](docs/TestingGuide.md) describes each suite.
 
 ## Documentation
 
-- [Architecture](docs/Architecture.md)
-- [API reference](docs/API.md)
-- [Developer guide](docs/DeveloperGuide.md)
-- [Testing guide](docs/TestingGuide.md)
-- [Security](docs/Security.md)
-- [Generated app benchmark](docs/GeneratedAppBenchmark.md)
-- [Milestone history](docs/project/MILESTONES.md)
+| Guide | What it covers |
+|---|---|
+| [Architecture](docs/Architecture.md) | How the engine, API and dashboard fit together; every pipeline stage |
+| [Dashboard guide](docs/DashboardGuide.md) | Every screen, the plan review, run pages, notifications and shortcuts |
+| [API reference](docs/API.md) | Every route, request and response, error codes, `curl` examples |
+| [Configuration](docs/Configuration.md) | Every environment variable and its default |
+| [Deployment](docs/Deployment.md) | Docker Compose, running without Docker, production checklist, running a generated app |
+| [Security](docs/Security.md) | Sign-in, permissions, file access, paid model calls, hardening |
+| [Developer guide](docs/DeveloperGuide.md) | Setup, code layout, adding rules and generators, conventions |
+| [Testing guide](docs/TestingGuide.md) | Test suites, quality gate, CI, writing tests |
+| [Troubleshooting](docs/Troubleshooting.md) | Common problems and their fixes |
+| [Benchmarks](docs/BenchmarkReport.md), [generated app benchmark](docs/GeneratedAppBenchmark.md) | Measured compile times and generated app results |
+| [Release notes](docs/ReleaseFreeze.md), [release checklist](docs/ReleaseChecklist.md) | What is stable in 1.0, known limits, how to cut a release |
+| [Milestone history](docs/project/MILESTONES.md) | How the project was built, milestone by milestone |
+
+Each part also has its own README: [backend](backend/README.md),
+[frontend](frontend/README.md) and [genesis_engine](genesis_engine/README.md).
 
 ## Known limits
 
 - Generated apps do not include sign-in, and entities have no relations between them yet.
 - Generated UI components are created as files but not yet placed on pages.
 - AI code fill writes only the placeholder pages and components, one model call per file (12 at most per run). Entity pages, the API and the tests stay deterministic.
+- Each project keeps only its latest run, and the platform has three built-in accounts rather than a user database.
+
+The full list is in the [release notes](docs/ReleaseFreeze.md#known-limits). If
+something does not work, see [Troubleshooting](docs/Troubleshooting.md).

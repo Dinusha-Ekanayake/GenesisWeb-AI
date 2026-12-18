@@ -1,6 +1,6 @@
 # Milestones
 
-Status: complete — Milestone 42 (Full Review and Completion).
+Status: complete — Milestone 43 (Documentation).
 
 ## Completed Milestones
 
@@ -56,6 +56,7 @@ Status: complete — Milestone 42 (Full Review and Completion).
 - M40: Repository Hygiene and Release Readiness
 - M41: AI code fill of placeholder pages and components
 - M42: Full review and completion
+- M43: Documentation
 
 ## Current Validation Baseline
 
@@ -63,9 +64,10 @@ Engine (from repo root, Python 3.11 venv with `backend/requirements-dev.txt`):
 
 ```bash
 python scripts/quality_gate.py                  # every check CI runs, in order, offline
-python -m pytest -q genesis_engine/tests        # 48 tests
+python -m pytest -q genesis_engine/tests        # 50 tests
 (cd backend && python -m pytest -q)             # 31 platform backend tests
 python scripts/verify_contracts.py              # dashboard API calls match backend routes
+python scripts/test_determinism.py              # two compiles give identical files and bundle
 python scripts/validate_m35.py                  # needs backend on :8000
 python scripts/validate_m36.py
 python scripts/validate_m37.py
@@ -77,15 +79,22 @@ python scripts/benchmark_genesis.py --frontend-build   # M39 benchmark, 4 specs
 
 Platform frontend (from `frontend/`): `npm run lint`, `npm run typecheck`, `npm test` (29 files, 300 tests), `npm run build` (21 routes). The Playwright end-to-end test is `npx playwright test` with `GENESIS_E2E_USER` and `GENESIS_E2E_PASSWORD` set and the backend and dashboard running.
 
-Expected baseline (M42): engine tests 48 pass; backend tests 31 pass; contract check passes; dashboard lint, typecheck, 300 unit tests and build pass; validate_m35 to validate_m38 and validate_m41 PASS; benchmark.py PASS.
+Expected baseline (M43): engine tests 50 pass; backend tests 31 pass; contract check and determinism check pass; dashboard lint, typecheck, 300 unit tests and build pass; validate_m35 to validate_m38 and validate_m41 PASS; benchmark.py PASS.
 
-CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to main: engine tests, backend tests, the contract check, validate_m37 against a live backend, validate_m41 against a local stand-in for the model, and the dashboard lint, typecheck, full unit test suite and production build. CI never calls a paid model.
+CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to main: engine tests, backend tests, the contract check, the determinism check, validate_m37 against a live backend, validate_m41 against a local stand-in for the model, and the dashboard lint, typecheck, full unit test suite and production build. CI never calls a paid model.
 
 Build verification settings:
 - `GENESIS_VERIFY_BUILD=0` turns the checks off (manifest says UNVERIFIED)
 - `GENESIS_VERIFY_FRONTEND=1` adds `npm install && npm run build` of the generated frontend
 - `GENESIS_REPAIR_WITH_LLM=1` together with `OPENAI_API_KEY` enables the LLM repair agent (off by default, costs API credit)
 - `GENESIS_CODE_FILL=1` together with `OPENAI_API_KEY` turns on AI code fill for every run (off by default, costs API credit); `options.ai_code_fill` on approve-and-generate and the dashboard checkbox choose it per run
+
+Files changed in M43:
+- Documentation rewritten or added: README, `docs/Architecture.md`, `API.md`, `Security.md`, `DeveloperGuide.md`, `TestingGuide.md`, `ReleaseFreeze.md`, `ReleaseChecklist.md`, `BenchmarkReport.md`, `FrontendAdapterDesign.md`; new `Configuration.md`, `Deployment.md`, `DashboardGuide.md`, `Troubleshooting.md`; new `backend/README.md`, `frontend/README.md`, `genesis_engine/README.md`
+- `genesis_engine/deployment/packager.py`: the bundle leaves out the run records (`.compiler_lock`, `execution_trace.json`), so it is byte-identical across runs
+- `genesis_engine/tests/test_packager.py` (new)
+- `scripts/test_determinism.py` rewritten for the current spec; added to `scripts/quality_gate.py` and CI
+- `docker-compose.yml`: `genesis_dist` volume for bundles; build and model settings passed through to the backend
 
 Files changed in M42:
 - Dashboard libraries added: `frontend/src/lib/` (utils, config, auth, notifications, `genesis/` adapters, capabilities, status and view models) and `frontend/src/app/dashboard/lib/` (API client, token storage, data hooks)
@@ -100,7 +109,7 @@ Files changed in M42:
 
 ## Stopping Point
 
-M35 to M41 finish the planned scope: a prompt becomes a reviewed plan, the plan becomes a runnable full-stack app with its own tests, every build is verified before it is packaged, and a model can optionally write the placeholder pages and components. M42 completes the dashboard: its libraries are in the repository, every run page exists, downloads work, the Notification Center is in place, and CI checks the whole dashboard.
+M35 to M41 finish the planned scope: a prompt becomes a reviewed plan, the plan becomes a runnable full-stack app with its own tests, every build is verified before it is packaged, and a model can optionally write the placeholder pages and components. M42 completes the dashboard: its libraries are in the repository, every run page exists, downloads work, the Notification Center is in place, and CI checks the whole dashboard. M43 brings every README and guide up to date with the code and makes the deployment bundle byte-identical across runs.
 
 Possible next milestones, each to be agreed with the owner first:
 - Sign-in for generated apps.

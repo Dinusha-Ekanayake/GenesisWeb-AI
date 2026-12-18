@@ -29,10 +29,19 @@ services:
       # Optional: without a key the planner falls back to its built-in blueprints
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - SECRET_KEY=${SECRET_KEY:-change-me-in-production}
+      - ADMIN_BOOTSTRAP_PASSWORD=${ADMIN_BOOTSTRAP_PASSWORD:-admin}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      # Paid model features stay off unless turned on in .env
+      - GENESIS_VERIFY_BUILD=${GENESIS_VERIFY_BUILD:-1}
+      - GENESIS_VERIFY_FRONTEND=${GENESIS_VERIFY_FRONTEND:-0}
+      - GENESIS_REPAIR_WITH_LLM=${GENESIS_REPAIR_WITH_LLM:-0}
+      - GENESIS_CODE_FILL=${GENESIS_CODE_FILL:-0}
     ports:
       - "8000:8000"
     volumes:
+      # Generated apps and their deployment bundles survive container rebuilds
       - genesis_workspace:/app/workspace
+      - genesis_dist:/app/dist
     depends_on:
       db:
         condition: service_healthy
@@ -55,3 +64,4 @@ services:
 volumes:
   postgres_data:
   genesis_workspace:
+  genesis_dist:

@@ -28,7 +28,7 @@ Organization
 
 The frontend must not invent backend endpoints to close this gap. Instead, it should introduce a frontend adapter layer that maps existing backend payloads into stable UI view models.
 
-## Planned View Models
+## View models
 
 ```ts
 type ProjectViewModel = {
@@ -78,13 +78,17 @@ type ArtifactBundleViewModel = {
 - Do not hide missing backend capabilities behind hardcoded data.
 - When backend data cannot support a target UI field, expose that field as unavailable and render an honest empty state.
 
-## Future Placement
+## Where it lives
 
-Recommended location for Milestone 1.5:
+The adapter layer is in `frontend/src/lib/genesis/`:
 
-```text
-frontend/src/app/dashboard/lib/view-models.ts
-frontend/src/app/dashboard/lib/adapters.ts
-```
+| File | Contents |
+|---|---|
+| `view-models.ts` | The view model types above |
+| `adapters.ts` | `toProjectViewModel`, `toRunViewModel`, `toRunSummaryViewModel` and the helpers they use |
+| `capabilities.ts` | Which run surfaces the backend data supports (trace, report, graphs, artifacts) |
+| `status.ts` | Turns rule results and validation statuses into outcomes and readable descriptions |
 
-These files can later move to `frontend/src/lib` when route migration begins.
+Screens call the API through the React Query hooks in `frontend/src/app/dashboard/lib/hooks.ts`
+and pass the result through these adapters before rendering. `frontend/tests/genesis-adapters.test.ts`
+covers the mapping, including records with missing fields.

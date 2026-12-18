@@ -1,5 +1,15 @@
 # Decision Log
 
+## 2026-12-18 (M43)
+
+Decision: M43 Documentation.
+
+1. **Document what the code does today.** Every statement in the docs was checked against the code or a live run; where the two disagreed, the doc was corrected, and where the code was wrong (bundle determinism), the code was fixed and tested.
+2. **One guide per question.** Setup, configuration, deployment, the dashboard, the API, security, testing and troubleshooting each have their own document, linked from the README's documentation index, so nothing is buried in a long README.
+3. **The bundle holds generated output only.** Run records (lock file, execution trace) stay in the workspace and out of the zip, so the deployment hash identifies the generated app and is repeatable.
+
+---
+
 ## 2026-12-18 (M42)
 
 Decision: M42 Full Review and Completion.

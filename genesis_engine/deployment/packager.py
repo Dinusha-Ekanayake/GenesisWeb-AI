@@ -6,6 +6,12 @@ from pathlib import Path
 from ..models.outputs import DeploymentManifest
 from ..utils.hash_utils import compute_deterministic_workspace_hash
 
+# Run records, not generated output: the lock holds a process id and the trace holds
+# timestamps. Leaving them out keeps the bundle byte-identical across runs, and matches
+# what the workspace hash covers.
+BUNDLE_EXCLUDED_FILES = {".compiler_lock", "execution_trace.json"}
+BUNDLE_EXCLUDED_DIRS = {".git", "node_modules", "__pycache__"}
+
 class Packager:
     def __init__(self, workspace_root: str):
         self.workspace_root = Path(workspace_root)
@@ -23,9 +29,11 @@ class Packager:
         fixed_time = (1980, 1, 1, 0, 0, 0)
         
         all_files = []
-        for root, _, files in os.walk(source_dir):
+        for root, dirs, files in os.walk(source_dir):
+            dirs[:] = [d for d in dirs if d not in BUNDLE_EXCLUDED_DIRS]
             for f in files:
-                all_files.append(Path(root) / f)
+                if f not in BUNDLE_EXCLUDED_FILES:
+                    all_files.append(Path(root) / f)
                 
         # Sort lexically to ensure order of addition to zip is deterministic
         all_files.sort()

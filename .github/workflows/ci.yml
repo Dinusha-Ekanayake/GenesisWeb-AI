@@ -35,6 +35,8 @@ jobs:
         run: python -m pytest -q
       - name: API contract check (dashboard calls match backend routes)
         run: python scripts/verify_contracts.py
+      - name: Determinism check (two compiles give identical files and bundle)
+        run: python scripts/test_determinism.py
       - name: End-to-end generation check
         run: |
           (cd backend && python -m uvicorn main:app --port 8000 > ../backend.log 2>&1 &)

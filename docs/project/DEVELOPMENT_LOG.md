@@ -1645,3 +1645,13 @@ Every part of the repository was checked against `genesis_complete_specification
 - `.gitignore`: `workspace/` and `artifacts/` anchored to the repository root, because they also hid the new run page folders.
 - Project docs moved from `docs/ai/` to `docs/project/` and reworded as plain project records.
 - Not run here: the Playwright end-to-end test, because no browser could be downloaded in this environment. It is updated for the current screens and type-checks.
+
+## M43 — Documentation (2026-12-18)
+
+Every README and document was checked against the current code and rewritten where it was stale or thin, so each one is accurate, complete and consistent.
+
+- New guides: Configuration (every setting and default), Deployment (Docker Compose, running without Docker, production checklist, running a generated app), Dashboard guide (every screen and shortcut), Troubleshooting (symptoms, causes and fixes).
+- Rewritten: Architecture, API reference (every route with `curl` examples and the real status codes), Security, Developer guide (setup, layout, adding rules and generators with working examples, conventions), release notes and checklist (current versions and limits instead of Phase 11 notes), Testing guide (CI table, running part of a suite, writing tests), benchmark report (latest measured figures).
+- New READMEs for `backend/`, `frontend/` and `genesis_engine/`; the main README gains a features list, API and command-line usage and a full documentation index.
+- `scripts/test_determinism.py` used an old spec shape and failed at once. Rewritten, it showed that two compiles of the same spec gave different bundles, because the zip included the lock file (process id) and the execution trace (timestamps). The packager now leaves those run records out, matching what the workspace hash already covered. A new engine test covers it, and the determinism check runs in the quality gate and CI.
+- `docker-compose.yml` keeps bundles in a `genesis_dist` volume (they were lost when the backend container was recreated) and passes the build verification and model settings through to the backend.
