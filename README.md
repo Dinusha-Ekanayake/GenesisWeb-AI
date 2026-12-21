@@ -193,8 +193,8 @@ python scripts/benchmark_genesis.py --frontend-build
 
 GitHub Actions runs the engine and backend tests, the contract and
 determinism checks, the end-to-end generation and AI code fill checks, and the
-dashboard lint, typecheck, unit tests and production build on every pull
-request. The [Testing guide](docs/TestingGuide.md) describes each suite.
+dashboard lint, typecheck, unit tests and production build, and the Playwright
+browser test of the dashboard, on every pull request. The [Testing guide](docs/TestingGuide.md) describes each suite.
 
 ## Documentation
 

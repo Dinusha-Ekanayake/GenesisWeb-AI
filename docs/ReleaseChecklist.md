@@ -9,7 +9,7 @@ Work through this list on the `main` commit you intend to tag. Every item must p
 - [ ] `python scripts/validate_m37.py` passes against a running backend (end-to-end generation).
 - [ ] `python scripts/validate_m41.py` passes (AI code fill against a local stand-in model, no paid calls).
 - [ ] `python scripts/benchmark.py` passes, and its timings are in line with [BenchmarkReport.md](BenchmarkReport.md).
-- [ ] Optional, needs a browser: `python scripts/quality_gate.py --e2e` with the backend and dashboard running.
+- [ ] The CI job "Dashboard end-to-end (browser)" passed on the release commit. Locally: `python scripts/quality_gate.py --e2e` with the backend and dashboard running.
 
 ## 2. Manual checks
 

@@ -44,6 +44,7 @@ paid API call is ever made. Tests that cover the AI features use a local stand-i
 4. **Playwright, end to end** (`frontend/e2e/workflow.spec.ts`): sign in, compile, open the latest
    run, check the report, architecture, workspace and artifacts pages, and download the bundle.
    Set `GENESIS_E2E_USER` and `GENESIS_E2E_PASSWORD` for the account to sign in with.
+   CI runs this test in its own job on every pull request.
 
 ## Contract testing
 
@@ -59,14 +60,15 @@ Use it to spot performance regressions between releases. See [BenchmarkReport.md
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every pull request and every push to `main`, in two jobs:
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`, in three jobs:
 
 | Job | Steps |
 |---|---|
 | Python (3.11) | Engine tests, backend tests, contract check, determinism check, end-to-end generation (`validate_m37.py` against a backend it starts), AI code fill against a local stand-in model (`validate_m41.py`) |
 | Dashboard (Node 20) | `npm ci`, lint, type check, unit tests, production build |
+| Dashboard end to end | Starts the backend, installs Chromium and runs the Playwright test, which starts the dashboard itself. Build verification is off in this job, and the backend log and Playwright report are kept when it fails. |
 
-Merge a pull request only when both jobs pass.
+Merge a pull request only when all three jobs pass.
 
 ## Running part of a suite
 
