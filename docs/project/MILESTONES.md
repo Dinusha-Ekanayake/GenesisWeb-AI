@@ -81,7 +81,7 @@ Platform frontend (from `frontend/`): `npm run lint`, `npm run typecheck`, `npm 
 
 Expected baseline (M43): engine tests 50 pass; backend tests 31 pass; contract check and determinism check pass; dashboard lint, typecheck, 300 unit tests and build pass; validate_m35 to validate_m38 and validate_m41 PASS; benchmark.py PASS.
 
-CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to main: engine tests, backend tests, the contract check, the determinism check, validate_m37 against a live backend, validate_m41 against a local stand-in for the model, and the dashboard lint, typecheck, full unit test suite and production build. CI never calls a paid model.
+CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to main: engine tests, backend tests, the contract check, the determinism check, validate_m37 against a live backend, validate_m41 against a local stand-in for the model, the dashboard lint, typecheck, full unit test suite and production build, and the Playwright end-to-end test in a browser against a live backend. CI never calls a paid model.
 
 Build verification settings:
 - `GENESIS_VERIFY_BUILD=0` turns the checks off (manifest says UNVERIFIED)
